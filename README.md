@@ -1,8 +1,8 @@
 # <img src="https://cdn.wago.io/thumbnails/5MMvxRkfl5IEs0Ln0ChGHpn79qJJ7m7MimNvYFX3.png" alt="Widget Tools Logo" width="40" height="40" align="top"> Widget Tools
 
-[![GitHub Sponsor](https://img.shields.io/static/v1?label=GitHub&nbsp;Sponsor&message=%E2%9D%A4&color=DB61A2&style=flat&logo=GitHub)](https://github.com/sponsors/Arxareon)
-[![Revolut Donation](https://img.shields.io/static/v1?label=Revolut&nbsp;Donation&message=%E2%9D%A4&color=6FA0FF&style=flat&logo=Revolut)](https://revolut.me/arxareon)
-[![PayPal Donation](https://img.shields.io/static/v1?label=PayPal&nbsp;Donation&message=%E2%9D%A4&&color=FFC43A&style=flat&logo=PayPal)](https://paypal.me/Arxareon)
+[![GitHub Sponsor](https://img.shields.io/static/v1?label=GitHub&message=Sponsor&nbsp;%E2%9D%A4&color=DB61A2&style=flat&logo=GitHub)](https://github.com/sponsors/Arxareon)
+[![Revolut Donation](https://img.shields.io/static/v1?label=Revolut&message=Donate&nbsp;%E2%9D%A4&color=6FA0FF&style=flat&logo=Revolut)](https://revolut.me/arxareon)
+[![PayPal Donation](https://img.shields.io/static/v1?label=PayPal&message=Donate&nbsp;%E2%9D%A4&&color=FFC43A&style=flat&logo=PayPal)](https://paypal.me/Arxareon)
 
 *This addon is providing a development toolset as a foundation for other addons mainly focused on utilities, settings and UI widget management.*
 
