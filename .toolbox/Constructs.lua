@@ -142,19 +142,24 @@ end
 
 --[[ CONSTRUCT ]]
 
-local construct_name ---@type table<construct, string?> --TODO implement
+local construct_name ---@type table<construct, string?>
 
 local construct_handlers ---@type table<construct, table<eventTag, fun(self: construct, ...: any)[]>>
 local construct_properties ---@type table<construct, table<any, any>>
 
+local construct_renamed ---@type table<typename, fun(self: construct, silent?: boolean, name: string)[]>? Internal event handler registry
 local construct_assigned ---@type table<typename, fun(self: construct, silent?: boolean, property: any, value: any)[]>? Internal event handler registry
 
----`AddListener_eventTag` builder utility
+---Event builder utility
 ---@param construct construct
 ---@param eventTag eventTag
----@param handlerList table<construct, fun(self: construct, ...: any)[]>
-local function assignAddListener(construct, eventTag, handlerList)
-	construct["addListener_" .. eventTag] = function(self, handler, callIndex)
+---@return table<construct, true> lockout
+---@return table<construct, fun(self: construct, ...: any)[]> handlerList
+local function addEvent(construct, eventTag)
+	local lockout = {}
+	local handlerList = {}
+
+	construct["AddListener_" .. eventTag] = function(self, handler, callIndex)
 		if type(handler) ~= "function" then return end
 
 		local handlers = handlerList[self]
@@ -166,6 +171,8 @@ local function assignAddListener(construct, eventTag, handlerList)
 
 		if type(callIndex) ~= "number" then table.insert(handlers, handler) else table.insert(handlers, Clamp(math.floor(callIndex), 1, #handlers + 1), handler) end
 	end
+
+	return lockout, handlerList
 end
 
 ---Event listener registration utility
@@ -271,11 +278,26 @@ function protoBuilders.Construct(construct)
 		for i = 1, #handlers do handlers[i](self, ...) end
 	end
 
+	--[ Name ]
+
+	construct_name = {}
+
+	local lockout_renamed, handlers_renamed = addEvent(construct, "renamed")
+
+	function construct:GetName() return construct_name[self] end
+	function construct:SetName(name, silent)
+		if type(name) ~= "string" then return end
+
+		construct_name[self] = name
+
+		invoke(self, lockout_renamed, construct_renamed, silent, handlers_renamed, name)
+	end
+
 	--[ Properties ]
 
-	local lockout_assigned = {} ---@type table<construct, true>
-	local handlers_assigned = {} ---@type table<construct, construct_handler_assigned[]>
-	assignAddListener(construct, "assigned", handlers_assigned)
+	construct_properties = {}
+
+	local lockout_assigned, handlers_assigned = addEvent(construct, "assigned")
 
 	function construct:GetProperty(property)
 		local bucket = construct_properties[self]
@@ -297,21 +319,34 @@ end
 
 ---Initialize the Construct layer of an instance
 ---@param self construct
----@param t construct_options
+---@param t construct_parameters
 local function initializeConstruct(self, t)
+
+	--[ Name ]
+
+	self:SetName(t.name)
 
 	--[ Events ]
 
 	local listeners = t.listeners
 
-	addListeners(self, listeners, { "assigned", })
+	if type(listeners) == "table" then
+		addListeners(self, listeners, { "assigned", })
 
-	--Add custom events
-	if type(listeners) == "table" and type(listeners[1]) == "table" then for k, v in pairs(listeners[1]) do
-		self:AddEvent(k)
+		--| Add custom event listeners
 
-		if type(v) == "table" then for i = 1, #v do if type(v[i]) == "table" then self:AddListener(k, v[i].handler, v[i].callIndex) end end end
-	end end
+		local custom = listeners._
+
+		if type(custom) == "table" then for k, v in pairs(custom) do
+			self:AddEvent(k)
+
+			if type(v) == "table" then for i = 1, #v do
+				local listener = v[i]
+
+				if type(listener) == "table" then self:AddListener(k, listener.handler, listener.callIndex) end
+			end end
+		end end
+	end
 
 	--[ Properties ]
 
@@ -457,7 +492,7 @@ end
 
 ---Initialize the Chatmanager layer of an instance
 ---@param self chatmanager
----@param t chatmanager_options
+---@param t chatmanager_parameters
 ---@param keywords any
 local function initializeChatmanager(self, t, keywords)
 	self:SetCommands(t.commands)
@@ -606,12 +641,8 @@ function protoBuilders.Widget(widget)
 
 	--[ Hierarchy ]
 
-	local lockout_parent = {} ---@type table<construct, true>
-	local lockout_child = {} ---@type table<construct, true>
-	local handlers_parent = {} ---@type table<widget, widget_handler_parent[]>
-	local handlers_child = {} ---@type table<widget, widget_handler_child[]>
-	assignAddListener(widget, "parent", handlers_parent)
-	assignAddListener(widget, "child", handlers_child)
+	local lockout_parent, handlers_parent = addEvent(widget, "parent")
+	local lockout_child, handlers_child = addEvent(widget, "child")
 
 	---Update the parent—child relationship of two widgets
 	---@param child widget
@@ -703,9 +734,7 @@ function protoBuilders.Widget(widget)
 
 	widget_enabled = {}
 
-	local lockout_enabled = {} ---@type table<widget, true>
-	local handlers_enabled = {} ---@type table<widget, widget_handler_enabled[]>
-	assignAddListener(widget, "enabled", handlers_enabled)
+	local lockout_enabled, handlers_enabled = addEvent(widget, "enabled")
 
 	function widget:IsEnabled() return widget_enabled[self] == true end
 	function widget:SetEnabled(state, ignoreParent, ignoreDependencies, user, silent)
@@ -857,7 +886,7 @@ end
 
 ---Initialize the Widget layer of an instance
 ---@param self widget
----@param t widget_options
+---@param t widget_parameters
 local function initializeWidget(self, t)
 	addListeners(self, t.listeners, { "enabled", })
 
@@ -889,13 +918,33 @@ end
 
 local list_type ---@type table<list, typename>
 local list_limited ---@type table<list, true?>
-local list_properties ---@type table<list, table<integer, table>?>
-local list_items ---@type table<list, widget[]?>
+local list_parameters ---@type table<list, table<integer, table>>
+local list_items ---@type table<list, widget[]>
 local list_indexes ---@type table<widget, integer>
 
+local list_redefined ---@type table<typename, fun(self: list, silent?: boolean, typename: typename)[]>? Internal event handler registry
+local list_recounted ---@type table<typename, fun(self: list, silent?: boolean, count: integer, limited: boolean)[]>? Internal event handler registry
 local list_added ---@type table<typename, fun(self: list, silent?: boolean, item: widget, index: integer, new: boolean)[]>? Internal event handler registry
 local list_removed ---@type table<typename, fun(self: list, silent?: boolean, item: widget)[]>? Internal event handler registry
-local list_recounted ---@type table<typename, fun(self: list, silent?: boolean, count: integer)[]>? Internal event handler registry
+local list_updated ---@type table<typename, fun(self: list, silent?: boolean)[]>? Internal event handler registry
+
+---Add list "redefined" internal listener
+---@param typename typename
+---@param handler fun(self: list, silent?: boolean, typename: typename)
+local function addInternal_list_redefined(typename, handler)
+	if not list_redefined then list_redefined = {} end
+
+	addInternal(typename, list_redefined, handler)
+end
+
+---Add list "recounted" internal listener
+---@param typename typename
+---@param handler fun(self: list, silent?: boolean, count: integer)
+local function addInternal_list_recounted(typename, handler)
+	if not list_recounted then list_recounted = {} end
+
+	addInternal(typename, list_recounted, handler)
+end
 
 ---Add list "added" internal listener
 ---@param typename typename
@@ -915,63 +964,60 @@ local function addInternal_list_removed(typename, handler)
 	addInternal(typename, list_removed, handler)
 end
 
----Add list "recounted" internal listener
+---Add list "updated" internal listener
 ---@param typename typename
----@param handler fun(self: list, silent?: boolean, count: integer)
-local function addInternal_list_recounted(typename, handler)
-	if not list_recounted then list_recounted = {} end
+---@param handler fun(self: list, silent?: boolean)
+local function addInternal_list_updated(typename, handler)
+	if not list_updated then list_updated = {} end
 
-	addInternal(typename, list_recounted, handler)
+	addInternal(typename, list_updated, handler)
 end
 
 ---Build the List prototype
 ---@param list list
 function protoBuilders.List(list)
 	list_type = {}
-	list_properties = {}
+	list_parameters = {}
 	list_items = {}
 	list_indexes = {}
 
-	local lockout_added ---@type table<list, true>
-	local lockout_removed ---@type table<list, true>
-	local lockout_recounted ---@type table<list, true>
-	local handlers_added = {} ---@type table<list, list_handler_added[]>
-	local handlers_removed = {} ---@type table<list, list_handler_removed[]>
-	local handlers_recounted = {} ---@type table<list, list_handler_recounted[]>
-	assignAddListener(list, "added", handlers_added)
-	assignAddListener(list, "removed", handlers_removed)
-	assignAddListener(list, "recounted", handlers_recounted)
+	local lockout_redefined, handlers_redefined = addEvent(list, "redefined")
+	local lockout_recounted, handlers_recounted = addEvent(list, "recounted")
+	local lockout_added, handlers_added = addEvent(list, "added")
+	local lockout_removed, handlers_removed = addEvent(list, "removed")
+	local lockout_updated, handlers_updated = addEvent(list, "updated")
 
-	function list:Redefine(typename, lock, silent)
+	function list:Redefine(typename, count, parameters, lock, silent)
 		if type(typename) == "string" then list_type[self] = typename end
 
-		invoke(self, lockout_recounted, list_recounted, silent, handlers_recounted, count) --REPLACE with redefined event
+		invoke(self, lockout_redefined, list_redefined, silent, handlers_redefined, typename)
+
+		list.Recount(self, count, parameters, nil, silent)
 
 		if lock then self.Redefine = function() return false end end
 
 		return true
 	end
 
-	function list:Recount(count, lock, silent)
+	function list:Recount(count, parameters, lock, silent)
 		local typename = list_type[self]
 
 		if not typename then return end
 
 		local items = list_items[self]
+		local limited
 
-		if type(count) ~= "number" then
-			count = #widget_children[self]
-
-			list_limited[self] = nil
-		else
+		if type(count) ~= "number" then count = #widget_children[self] else
 			count = math.abs(math.floor(count))
 
-			list_limited[self] = true
+			limited = true
 		end
+
+		list_limited[self] = limited
 
 		if #items == count then return end
 
-		local properties = list_properties[self]
+		if type(parameters) ~= "table" then parameters = list_parameters[self] end
 
 		--Add items
 		if count > 0 then
@@ -986,8 +1032,6 @@ function protoBuilders.List(list)
 					items[index] = child
 					list_indexes[child] = index
 
-					--ADD update the properties of child with properties[index] (add updater API utilities to enable that)
-
 					invoke(self, lockout_added, list_added, silent, handlers_added, child, index, false)
 
 					index = index + 1
@@ -996,12 +1040,18 @@ function protoBuilders.List(list)
 				end
 			end
 
-			local defaultProperties = { parent = self, }
+			local listName = self:GetName()
+			local defaultParameters = { parent = self, name = listName and listName .. "_Item" or nil }
 
 			--Create new children
 			while index <= count do
-				local itemProperties = properties and properties[index]
-				local item = wt["Create" .. typename](itemProperties and w.Pull(itemProperties, defaultProperties) or defaultProperties)
+				local itemParameters = parameters and parameters[index]
+				itemParameters = itemParameters and w.Pull(itemParameters, defaultParameters) or defaultParameters
+
+				local itemName = itemParameters.name
+				if itemName then itemParameters.name = itemName .. index end
+
+				local item = wt["Create" .. typename](itemParameters)
 
 				items[index] = item
 				list_indexes[item] = index
@@ -1020,37 +1070,39 @@ function protoBuilders.List(list)
 			invoke(self, lockout_removed, list_removed, silent, handlers_removed, item)
 		end
 
-		invoke(self, lockout_recounted, list_recounted, silent, handlers_recounted, count)
+		invoke(self, lockout_recounted, list_recounted, silent, handlers_recounted, count, limited == true)
+
+		list:Update(parameters, silent)
 
 		if lock then self.Recount = function() return false end end
 
 		return true
 	end
 
-	function list:Update(properties, silent)
-		if type(properties) == "table" then list_properties[self] = properties else properties = list_properties[self] end
+	function list:Update(parameters, silent)
+		if type(parameters) == "table" then list_parameters[self] = parameters else parameters = list_parameters[self] end
 
-		if not properties then return end
+		if not parameters then return end
 
-		--ADD update the properties of all children with properties[index] (add updater API utilities to enable that)
+		--ADD update the parameters of all children with parameters[index] (add updater API utilities to enable that)
 
-		invoke(self, lockout_recounted, list_recounted, silent, handlers_recounted, count) --REPLACE with updated event
+		invoke(self, lockout_updated, list_updated, silent, handlers_updated)
 	end
 
 	addInternal_widget_childEvent("List", function(self--[[ @cast self list ]], silent, _, removal)
-		if removal or not list_limited[self] then self:Update(nil, list_limited[self] and #list_items[self] or nil, nil, silent) end
+		if removal or not list_limited[self] then self:Recount(list_limited[self] and #list_items[self] or nil, nil, silent) end
 	end)
 end
 
 ---Initialize the List layer of an instance
 ---@param self list
----@param t list_options
+---@param t list_parameters
 local function initializeList(self, t)
-	addListeners(self, t.listeners, { "added", "removed", "recounted" })
+	addListeners(self, t.listeners, { "redefined", "recounted", "added", "removed", "updated" })
 
 	list_items[self] = {}
 
-	self:Update(t.typename, t.count, t.options)
+	self:Redefine(t.typename, t.count, t.parameters)
 end
 
 progenitors.List = "Widget" ---@type typename_widget
@@ -1081,7 +1133,7 @@ end
 ---Set the parameters of a GUI container frame
 ---@param container container|customContainer
 ---@param frame Frame
----@param t container_options|customContainer_options
+---@param t container_parameters|customContainer_parameters
 local function setUpContainer(container, frame, t)
 
 	--| Position & dimensions
@@ -1250,9 +1302,7 @@ end
 function protoBuilders.Action(action)
 	action_call = {}
 
-	local lockout_triggered = {} ---@type table<action, true>
-	local handlers_triggered = {} ---@type table<action, action_handler_triggered[]>
-	assignAddListener(action, "triggered", handlers_triggered)
+	local lockout_triggered, handlers_triggered = addEvent(action, "triggered")
 
 	function action:Trigger(user, silent)
 		local call = action_call[self]
@@ -1267,7 +1317,7 @@ end
 
 ---Initialize the Action layer of an instance
 ---@param self action
----@param t action_options
+---@param t action_parameters
 local function initializeAction(self, t)
 	addListeners(self, t.listeners, { "triggered", })
 
@@ -1295,7 +1345,7 @@ end
 ---Set the parameters of a GUI button widget frame
 ---@param button actionButton|customButton
 ---@param template Button
----@param t actionButton_options|customButton_options
+---@param t actionButton_parameters|customButton_parameters
 ---@param name string
 ---@param useHighlight boolean?
 local function setUpButton(button, template, t, name, useHighlight)
@@ -1495,8 +1545,6 @@ end
 
 --[[ DATAMANAGER ]]
 
-local data_verify
-
 local data_value ---@type table<datamanager, any>
 local data_default ---@type table<datamanager, any>
 local data_snapshot ---@type table<datamanager, any>
@@ -1546,9 +1594,7 @@ function protoBuilders.Datamanager(datamanager)
 
 	data_value = {}
 
-	local lockout_changed = {} ---@type table<datamanager, true>
-	local handlers_changed = {} ---@type table<datamanager, datamanager_handler_changed[]>
-	assignAddListener(datamanager, "changed", handlers_changed)
+	local lockout_changed, handlers_changed = addEvent(datamanager, "changed")
 
 	function datamanager:Verify(value) if value == nil then return w.Clone(data_value[self]) else return w.Clone(value) end end
 	function datamanager:Format(value) return w.ToString(datamanager:Verify(value)) end
@@ -1556,9 +1602,6 @@ function protoBuilders.Datamanager(datamanager)
 	function datamanager:GetValue() return data_value[self] end
 	function datamanager:SetValue(value, handleChanges, user, silent)
 		local data = datamanager:Verify(value)
-
-		if data == nil and data_reader[self] then data = data_reader[self]() end
-		if data == nil then data = data_default[self] end
 
 		data_value[self] = data
 
@@ -1604,12 +1647,8 @@ function protoBuilders.Datamanager(datamanager)
 	data_writer = {}
 	data_instantSave = {}
 
-	local lockout_loaded = {} ---@type table<datamanager, true>
-	local lockout_saved = {} ---@type table<datamanager, true>
-	local handlers_loaded = {} ---@type table<datamanager, datamanager_handler_loaded[]>
-	local handlers_saved = {} ---@type table<datamanager, datamanager_handler_saved[]>
-	assignAddListener(datamanager, "loaded", handlers_loaded)
-	assignAddListener(datamanager, "saved", handlers_saved)
+	local lockout_loaded, handlers_loaded = addEvent(datamanager, "loaded")
+	local lockout_saved, handlers_saved = addEvent(datamanager, "saved")
 
 	function datamanager:Load(reader, handleChanges, silent)
 		if reader == false then data_reader[self] = nil elseif type(reader) == "function" then data_reader[self] = reader else reader = data_reader[self] end
@@ -1641,7 +1680,7 @@ end
 
 ---Initialize the Datamanager layer of an instance
 ---@param self datamanager
----@param t datamanager_options
+---@param t datamanager_parameters
 local function initializeDatamanager(self, t)
 	addListeners(self, t.listeners, { "loaded", "saved", "changed", })
 
@@ -1906,7 +1945,7 @@ end
 ---@param label FontString
 ---@param fontNormal FontObject
 ---@param fontOffsetX number
----@param t checkbox_options
+---@param t checkbox_parameters
 local function setUpClassicToggle(toggle, template, frame, height, typeTag, label, fontNormal, fontOffsetX, t)
 
 	--| Position & dimensions
@@ -2169,11 +2208,11 @@ function protoBuilders.Selectionmanager(selectionmanager, typename)
 	local typenameItem = "SelectionBinary" ---@type typename_selectionBinary
 	progenitors[typenameItem] = "Binary" ---@type typename_binary
 
-	addInternal_list_added(typename, function(self, silent) self--[[ @as datamanager ]]:SetValue(data_value[self], nil,nil, silent) end)
+	addInternal_list_recounted(typename, function(self, silent) self--[[ @as selectionmanager ]]:SetValue(data_value[self], nil, nil, silent) end)
 
 	addInternal_list_removed(typename, function(self, silent, item)
 		(item--[[ @as selectionBinary ]]):SetValue(false, false, silent)
-		self--[[ @as datamanager ]]:SetValue(data_value[self], nil, nil, silent)
+		self--[[ @as selectionmanager ]]:SetValue(data_value[self], nil, nil, silent)
 	end)
 
 	addInternal_datamanager_changed(typename, function(self, silent, value, user) --CHECK invoke transaction loop lock effectiveness
@@ -2196,23 +2235,21 @@ function protoBuilders.Selectionmanager(selectionmanager, typename)
 	function selectionmanager:Verify(value)
 		value = type(value) == "number" and Clamp(math.floor(value), 1, #list_items[self]) or nil
 
-		return value and value or not selection_clearable[self] and value or nil
+		return value and value or not selection_clearable[self] and data_value[self] or nil
 	end
 	function selectionmanager:Format(value)
-		local properties = list_properties[self]
 		local index = selectionmanager:Verify(value)
-		properties = properties and properties[index]
-		local name = properties and properties.name --TODO finish pattern
+		local parameters = list_parameters[self]
+		parameters = parameters and parameters[index]
+		local name = parameters and parameters.name
 
-		if type(name) == "string" then return name end
-
-		return w.ToString(index)
+		return type(name) == "string" and name or w.ToString(index)
 	end
 end
 
 ---Initialize the Selectionmanager layer of an instance
 ---@param self selectionmanager
----@param t selectionmanager_options
+---@param t selectionmanager_parameters
 local function initializeSelectionmanager(self, t)
 	local typenameItem = "SelectionBinary" ---@type typename_selectionBinary
 
@@ -2569,7 +2606,7 @@ end
 
 ---Set the parameters of a GUI selector widget frame
 ---@param selector selector|specialRadiogroup|multiselector
----@param t selector_options|multiselector_options
+---@param t selector_parameters|multiselector_parameters
 ---@param name string
 ---@param title string
 local function setUpSelector(selector, t, name, title)
@@ -2635,12 +2672,6 @@ function wt.CreateSelector(t, ancestor, lite)
 	local typename = "Radiogroup" ---@type typename_selector
 
 	widget_types[radiogroup][typename] = true
-
-	
-
-	local lockout_updated = {} ---@type table<datamanager, true>
-	local handlers_updated = {} ---@type table<datamanager, selectonmanager_handler_updated[]>
-	assignAddListener(ancestor, "updated", handlers_updated)
 
 	function ancestor:UpdateItems(items, silent)
 		if type(items) ~= "table" then return end
@@ -3357,7 +3388,7 @@ function wt.CreateAnchorRadiogroup(itemset, t, ancestor, lite)
 		columns = itemset == "strata" and 8 or 3,
 		showDefault = false,
 		utilityMenu = false,
-	}) ---@cast t selector_options
+	}) ---@cast t selector_parameters
 
 	---@type specialRadiogroup|selector
 	local specialRadiogroup = wt.CreateSelector(t, ancestor) ---@cast specialRadiogroup -selector
@@ -3433,7 +3464,7 @@ function wt.CreateSpecialRadiogroup(itemset, t, ancestor, lite)
 		columns = itemset == "strata" and 8 or 3,
 		showDefault = false,
 		utilityMenu = false,
-	}) ---@cast t selector_options
+	}) ---@cast t selector_parameters
 
 	---@type specialRadiogroup|selector
 	local specialRadiogroup = wt.CreateSelector(t, ancestor) ---@cast specialRadiogroup -selector
@@ -3943,7 +3974,7 @@ end
 
 ---Initialize the Textual layer of an instance
 ---@param self textual
----@param t textual_options
+---@param t textual_parameters
 local function initializeTextual(self, t)
 	if wt.IsColor(t.color) then textual_color[self] = t.color end
 end
@@ -3969,7 +4000,7 @@ end
 
 ---Set the parameters of a GUI textual widget frame
 ---@param editbox textualEditbox|customEditbox|multilineEditbox
----@param t editbox_options
+---@param t editbox_parameters
 local function setUpEditbox(editbox, t)
 
 	--[ Frame ]
@@ -4080,7 +4111,7 @@ end
 ---Set the parameters of a single-line GUI textual widget frame
 ---@param editbox textualEditbox|customEditbox
 ---@param title string
----@param t editbox_options
+---@param t editbox_parameters
 local function setUpSinglelineEditbox(editbox, title, t)
 	editbox.template:SetMultiLine(false)
 
@@ -4659,14 +4690,8 @@ function protoBuilders.Numeric(numeric)
 	numeric_limitMin = {}
 	numeric_limitMax = {}
 
-	numeric_minEvent = {}
-	numeric_maxEvent = {}
-	local lockout_min = {} ---@type table<numeric, true>
-	local lockout_max = {} ---@type table<numeric, true>
-	local handlers_min = {} ---@type table<numeric, numeric_handler_min[]>
-	local handlers_max = {} ---@type table<numeric, numeric_handler_max[]>
-	assignAddListener(numeric, "min", handlers_min)
-	assignAddListener(numeric, "max", handlers_max)
+	local lockout_min, handlers_min = addEvent(numeric, "min")
+	local lockout_max, handlers_max = addEvent(numeric, "max")
 
 	function numeric:GetMin() return numeric_limitMin[self] end
 	function numeric:SetMin(number, silent)
@@ -4693,7 +4718,7 @@ end
 
 ---Initialize the Numeric layer of an instance
 ---@param self numeric
----@param t numeric_options
+---@param t numeric_parameters
 local function initializeNumeric(self, t)
 	addListeners(self, t.listeners, { "min", "max", })
 
@@ -5516,7 +5541,7 @@ end
 
 ---Initialize the Colormanager layer of an instance
 ---@param self colormanager
----@param t colormanager_options
+---@param t colormanager_parameters
 local function initializeColormanager(self, t)
 	colormanager_active[self] = false
 	if type(t.onCancel) == "function" then colormanager_onCancel[self] = t.onCancel end
@@ -5612,7 +5637,7 @@ function wt.CreateColorpicker(t, ancestor, lite)
 		colorpicker.hexBox.template:SetAlpha(opacity)
 	end
 
-	if not t.value and t.read then t.value = w.Clone(t.read()) else t.value = {} end
+	if not t.value and t.reader then t.value = w.Clone(t.reader()) else t.value = {} end
 
 	colorpicker.button = wt.CreateCustomButton({
 		parentFrame = frame,
@@ -5732,7 +5757,7 @@ function wt.CreateColorpicker(t, ancestor, lite)
 			OnLeave = "",
 		}, }, },
 		events = {
-			OnChar = function(self) self:SetText(self:GetText():gsub("^(#?)([%x]*).*", "%1%2"), false) end,
+			OnChar = function(self) self:SetText(self:GetText():gsub("^(#?)([%x]*).*", "%1%2")) end,
 			OnEnterPressed = function(self) colorpicker:SetValue(wt.PackColor(wt.HexToColor(self:GetText())), true) end,
 			OnEscapePressed = function(self) self:SetText(wt.ColorToHex(data_value[colorpicker])) end,
 		},
@@ -6410,14 +6435,52 @@ end
 
 --[[ FONT ]]
 
-
-
-
-
---[ Panel ]
-
 local fonts ---@type fontFileData[]|nil
 local fontItems ---@type selectionItemData[]|nil
+
+---Build the Fontmanager prototype
+---@param fontmanager fontmanager
+function protoBuilders.Fontmanager(fontmanager)
+
+	--[ Value ]
+
+	function fontmanager:Verify(value) return w.Pull(type(value) == "table" and w.Clone(value) or {}, data_value[self]) end
+	function fontmanager:Format(value)
+		
+	end
+end
+
+---Initialize the Fontmanager layer of an instance
+---@param self fontmanager
+---@param t fontmanager_parameters
+local function initializeFontmanager(self, t)
+	addListeners(self, t.listeners, { "min", "max", })
+
+
+
+	if not t.default then t.default = {
+
+	} end
+end
+
+progenitors.Fontmanager = "Datamanager" ---@type typename_datamanager
+function wt.CreateFontmanager(t)
+	local typename = "Fontmanager" ---@type typename_fontmanager
+	local fontmanager = setmetatable({}, getBase(typename)) ---@cast fontmanager fontmanager
+
+	if type(t) ~= "table" then t = {}  end
+
+	initializeConstruct(fontmanager, t)
+	initializeWidget(fontmanager, t)
+	initializeFontmanager(fontmanager, t)
+	initializeDatamanager(fontmanager, t)
+
+	log(function() return typename .. " instance initialized: " .. w.ToString(fontmanager), wt.title .. ".CreateFontmanager" end)
+
+	return fontmanager
+end
+
+--[ Panel ]
 
 function wt.CreateFontOptions(addon, textline, getData, defaultData, t) --FIX lite
 	if not addon or not C_AddOns.IsAddOnLoaded(addon) or type(textline) ~= "table" or type(textline.GetFont) ~= "function" or type(t) ~= "table" then return end
@@ -6725,26 +6788,11 @@ function protoBuilders.Settingsmanager(settingsmanager)
 	settingsmanager_autoLoad = {}
 	settingsmanager_autoSave = {}
 
-	settingsmanager_loaded = {}
-	settingsmanager_saved= {}
-	settingsmanager_applied = {}
-	settingsmanager_reverted = {}
-	settingsmanager_reset = {}
-	local lockout_loaded = {}  ---@type table<settingsmanager, true>
-	local lockout_saved = {}  ---@type table<settingsmanager, true>
-	local lockout_applied = {}  ---@type table<settingsmanager, true>
-	local lockout_reverted = {}  ---@type table<settingsmanager, true>
-	local lockout_reset = {}  ---@type table<settingsmanager, true>
-	local handlers_loaded = {} ---@type table<settingsmanager, settingsmanager_handler_loaded[]>
-	local handlers_saved = {} ---@type table<settingsmanager, settingsmanager_handler_saved[]>
-	local handlers_applied = {} ---@type table<settingsmanager, settingsmanager_handler_applied[]>
-	local handlers_reverted = {} ---@type table<settingsmanager, settingsmanager_handler_reverted[]>
-	local handlers_reset = {} ---@type table<settingsmanager, settingsmanager_handler_reset[]>
-	assignAddListener(settingsmanager, "loaded", handlers_loaded)
-	assignAddListener(settingsmanager, "saved", handlers_saved)
-	assignAddListener(settingsmanager, "applied", handlers_applied)
-	assignAddListener(settingsmanager, "reverted", handlers_reverted)
-	assignAddListener(settingsmanager, "reset", handlers_reset)
+	local lockout_loaded, handlers_loaded = addEvent(settingsmanager, "loaded")
+	local lockout_saved, handlers_saved = addEvent(settingsmanager, "saved")
+	local lockout_applied, handlers_applied = addEvent(settingsmanager, "applied")
+	local lockout_reverted, handlers_reverted = addEvent(settingsmanager, "reverted")
+	local lockout_reset, handlers_reset = addEvent(settingsmanager, "reset")
 
 	function settingsmanager:Load(handleChanges, user, silent)
 		if settingsmanager_autoLoad[self] then for i = 1, #datamanagementEntry[self].keys do
@@ -7238,30 +7286,12 @@ function protoBuilders.Profilemanager(profilemanager)
 
 	--[ Profile ]
 
-	profilemanager_activated = {}
-	profilemanager_created = {}
-	profilemanager_renamed = {}
-	profilemanager_deleted = {}
-	profilemanager_reset = {}
-	profilemanager_loaded = {}
-	local lockout_activated = {} ---@type table<profilemanager, true>
-	local lockout_created = {} ---@type table<profilemanager, true>
-	local lockout_renamed = {} ---@type table<profilemanager, true>
-	local lockout_deleted = {} ---@type table<profilemanager, true>
-	local lockout_reset = {} ---@type table<profilemanager, true>
-	local lockout_loaded = {} ---@type table<profilemanager, true>
-	local handlers_activated = {} ---@type table<profilemanager, profilemanager_handler_activated[]>
-	local handlers_created = {} ---@type table<profilemanager, profilemanager_handler_created[]>
-	local handlers_renamed = {} ---@type table<profilemanager, profilemanager_handler_renamed[]>
-	local handlers_deleted = {} ---@type table<profilemanager, profilemanager_handler_deleted[]>
-	local handlers_reset = {} ---@type table<profilemanager, profilemanager_handler_reset[]>
-	local handlers_loaded = {} ---@type table<profilemanager, profilemanager_handler_loaded[]>
-	assignAddListener(profilemanager, "activated", handlers_activated)
-	assignAddListener(profilemanager, "created", handlers_created)
-	assignAddListener(profilemanager, "renamed", handlers_renamed)
-	assignAddListener(profilemanager, "deleted", handlers_deleted)
-	assignAddListener(profilemanager, "reset", handlers_reset)
-	assignAddListener(profilemanager, "loaded", handlers_loaded)
+	local lockout_activated, handlers_activated = addEvent(profilemanager, "activated")
+	local lockout_created, handlers_created = addEvent(profilemanager, "created")
+	local lockout_renamed, handlers_renamed = addEvent(profilemanager, "renamed")
+	local lockout_deleted, handlers_deleted = addEvent(profilemanager, "deleted")
+	local lockout_reset, handlers_reset = addEvent(profilemanager, "reset")
+	local lockout_loaded, handlers_loaded = addEvent(profilemanager, "loaded")
 
 	---Set the active profile
 	---@param index? integer ***Default:*** `activeIndex` or `1`
@@ -7489,7 +7519,7 @@ end
 
 ---Initialize the Profilemanager layer of an instance
 ---@param self profilemanager
----@param t profilemanager_options
+---@param t profilemanager_parameters
 ---@param accountData table|profileStorage
 ---@param characterData table|characterProfileData
 ---@param defaultData table
@@ -8070,14 +8100,11 @@ function protoBuilders.Addonmanager(addonmanager)
 		return history
 	end
 
-	--| Rebind
+	--| Redefine
 
-	addonmanager_changed = {}
-	local lockout_changed = {} ---@type table<addonmanager, true>
-	local handlers_changed = {} ---@type table<addonmanager, addonmanager_handler_changed[]>
-	assignAddListener(addonmanager, "changed", handlers_changed)
+	local lockout_changed, handlers_changed = addEvent(addonmanager, "changed")
 
-	function addonmanager:SetAddon(addon, changelog, user, silent)
+	function addonmanager:SetAddon(addon, changelog, user, lock, silent)
 		if addon == addonmanager_addon[self] then return true end
 
 		local addon_type = type(addon)
@@ -8093,13 +8120,15 @@ function protoBuilders.Addonmanager(addonmanager)
 
 		invoke(self, lockout_changed, addonmanager_changed, silent, handlers_changed, addon, user == true)
 
+		if lock then self.SetAddon = function() return false end end
+
 		return true
 	end
 end
 
 ---Initialize the Addonmanager layer of an instance
 ---@param self addonmanager
----@param t addonmanager_options
+---@param t addonmanager_parameters
 local function initializeAddonmanager(self, t)
 	addListeners(self, t.listeners, { "changed", })
 

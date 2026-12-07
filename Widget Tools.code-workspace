@@ -86,7 +86,8 @@
 			"YELL",
 			"NOTE",
 			"class",
-			"Object"
+			"Object",
+			"CONTINUE"
 		],
 		"Lua.workspace.ignoreDir": [
 			"WidgetToolbox_*"

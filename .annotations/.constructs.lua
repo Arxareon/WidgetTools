@@ -88,27 +88,29 @@ end
 
 --[[ CONSTRUCT ]]
 
+
 ---Create a basic construct instance
----@param t construct_options
+---@param t construct_parameters
 ---@return construct
 function wt.CreateConstruct(t)
 
 	--| Parameters
 
-	---@class construct_options
-	---@field name? string Name to attach to this instance<ul><li>***Note:*** The name is not required to be a unique, use the object instance table reference itself as a unique session ID if needed instead.</li></ul>
-	---@field listeners? construct_listeners Table of key, value pairs of custom event tags and functions to assign as event handlers to call on trigger
+	---@class construct_parameters
+	---@field name? string Name tag to attach to this instance<ul><li>***Note:*** The name is not required to be a unique, use the object instance table reference itself as a unique session ID instead if needed.</li></ul>
+	---@field listeners? construct_listeners<construct> Table of key, value pairs of custom event tags and functions to assign as event handlers to call on trigger
 	---@field properties? table<any, any> Default list of custom instance properties, unique property key and value pairs to assign
 
-		---@class construct_listeners
-		---@field [1]? table<eventTag, widget_listener[]> Table of key, value pairs of unique event identifier tags to register as custom events and ordered lists of handler functions to register for call when the event they are assigned to is invoked
-		---@field enabled? construct_listener_assigned[] Ordered list of functions to call when an "assigned" event is invoked after `construct:SetProperty(...)` was called
+		---@class construct_listeners<T>
+		---@field _? table<eventTag, construct_listener<T>[]> Table of key, value pairs of unique event identifier tags to register as custom events and ordered lists of handler functions to register for call when the event they are assigned to is invoked
+		---@field renamed? construct_listener_renamed<T>[] Ordered list of functions to call when a "renamed" event is invoked after `construct:SetName(...)` was called
+		---@field assigned? construct_listener_assigned<T>[] Ordered list of functions to call when an "assigned" event is invoked after `construct:SetProperty(...)` was called
 
 			---Unique event identifier tag
 			---@alias eventTag string
 
-			---@class construct_listener : indexedEventHandler
-			---@field handler eventHandler Handler function to register for call
+			---@class construct_listener<T> : indexedEventHandler
+			---@field handler eventHandler<T> Handler function to register for call
 
 				---@class indexedEventHandler
 				---@field callIndex? eventHandlerCallIndex
@@ -117,16 +119,19 @@ function wt.CreateConstruct(t)
 					---@alias eventHandlerCallIndex integer?
 
 				---Called when a custom event is invoked
-				---@alias eventHandler fun(self: construct_self, ...: any)
+				---@alias eventHandler<T> fun(self: T, ...: any)
 
-					---Reference to the construct instance table
-					---@alias construct_self construct
+			---@class construct_listener_renamed<T> : indexedEventHandler
+			---@field handler construct_handler_renamed<T> Handler function to register for call when a "renamed" event is invoked after `construct:SetName(...)` was called
 
-			---@class construct_listener_assigned : indexedEventHandler
-			---@field handler construct_handler_assigned Handler function to register for call
+				---Called when a "renamed" event is invoked after `construct:SetName(...)` was called
+				---@alias construct_handler_renamed<T> fun(self: T, name: string)
+
+			---@class construct_listener_assigned<T> : indexedEventHandler
+			---@field handler construct_handler_assigned<T> Handler function to register for call when an "assigned" event is invoked after `construct:SetProperty(...)` was called
 
 				---Called when an "assigned" event is invoked after `construct:SetProperty(...)` was called
-				---@alias construct_handler_assigned fun(self: construct_self, property: any, value: any)
+				---@alias construct_handler_assigned<T> fun(self: T, property: any, value: any)
 
 	--| Returns
 
@@ -140,7 +145,7 @@ function wt.CreateConstruct(t)
 
 			---@alias typename_construct "Construct"
 
-		---Checks and returns if the type of this contruct matches the name provided
+		---Checks and returns if the type of this construct matches the name provided
 		---@param typename construct_IsType_typename WidgetTools typename to check if this instance is of this specific type
 		---@return boolean
 		function _:IsType(typename)
@@ -175,17 +180,27 @@ function wt.CreateConstruct(t)
 		---@param callIndex? eventHandlerCallIndex Set when to call the handler function in the execution order | ***Default:*** *last position*
 		function _:AddListener_assigned(handler, callIndex) end
 
-		--[ Properties ]
+		--[ Name ]
 
-		---Set a custom instance property
-		---@param property any
-		---@param value any
-		---@param silent boolean? If `false`, invoke an "assigned" event and call registered listeners | ***Default:*** `false`
-		function _:SetProperty(property, value, silent) end
+		---Get the name of this instance (if set)
+		---@return string? name
+		function _:GetName() end
+
+		---Set the name of this instance
+		---@param name string
+		---@param silent boolean? If `false`, invoke a "renamed" event and call registered listeners | ***Default:*** `false`
+		function _:SetName(name, silent) end
+
+		--[ Properties ]
 
 		---Get the value of a custom instance property
 		---@param property any
 		function _:GetProperty(property) end
+
+		---Set a custom instance property
+		---@param property any
+		---@param value any
+		function _:SetProperty(property, value, silent) end
 
 	return _
 end
@@ -194,18 +209,18 @@ end
 --[[ WIDGET ]]
 
 ---Create a basic non-GUI parentable widget instance with typename, event callback, child widget, enabled state and dependency management logic
----@param t? widget_options Optional parameters
+---@param t? widget_parameters Optional parameters
 ---@return widget widget Reference to the new widget, utility functions and more wrapped in a widget table
 function wt.CreateWidget(t)
 
 	--| Parameters
 
 	---Optional parameters
-	---@class widget_options : construct_options, togglableObject
+	---@class widget_parameters : construct_parameters, togglableObject
 	---@field parent? widget Reference to the widget to set as the parent | ***Default:*** `nil` *no parent*
 	---@field independent? boolean If `true`, keep the enabled state of this widget unlinked from the enabled state of its parent (when parented) | ***Default:*** `false`
 	---@field childIndex? integer If set, add this widget at the specified order index in the current list of children of `parent` (if set) | ***Default:*** *last position*
-	---@field listeners? widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
+	---@field listeners? widget_listeners<widget> Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 
 		---@class togglableObject
 		---@field disabled? boolean If `true`, set the state of this widget to be disabled during initialization | ***Default:*** `false`<ul><li>***Note:*** Dependency rule evaluations may re-enable the widget after initialization.</li></ul>
@@ -226,26 +241,16 @@ function wt.CreateWidget(t)
 
 				---@alias dependencyEvaluator fun(value?: any): evaluation: boolean
 
-		---@class widget_listeners
-		---@field [1]? table<eventTag, widget_listener[]> Table of key, value pairs of unique event identifier tags to register as custom widget events and ordered lists of handler functions to register for call when the event they are assigned to is invoked
-		---@field enabled? widget_listener_enabled[] Ordered list of functions to call when an "enabled" event is invoked after `widget:SetEnabled(...)` was called
-		---@field parent? widget_listener_parent[]
-		---@field child? widget_listener_child[]
+		---@class widget_listeners<T> : construct_listeners<T>
+		---@field enabled? widget_listener_enabled<T>[] Ordered list of functions to call when an "enabled" event is invoked after `widget:SetEnabled(...)` was called
+		---@field parent? widget_listener_parent<T>[] Ordered list of functions to call when a "parent" event is invoked after `widget:SetParent(...)` was called
+		---@field child? widget_listener_child<T>[] Ordered list of functions to call when a "child" event is invoked after `widget:AddChild(...)` or `widget:RemoveChild(...)` was called
 
-			---@class widget_listener : indexedEventHandler
-			---@field handler widget_handler Handler function to register for call
-
-				---Called when a custom event is invoked
-				---@alias widget_handler fun(self: widget_self, ...: any)
-
-					---Reference to the widget instance table
-					---@alias widget_self widget
-
-			---@class widget_listener_enabled : indexedEventHandler
-			---@field handler widget_handler_enabled Handler function to register for call
+			---@class widget_listener_enabled<T> : indexedEventHandler
+			---@field handler widget_handler_enabled<T> Handler function to register for call when an "enabled" event is invoked after `widget:SetEnabled(...)` was called
 
 				---Called when an "enabled" event is invoked after `widget:SetEnabled(...)` was called
-				---@alias widget_handler_enabled fun(self: widget_self, state: widget_handler_enabled_state, user: widget_handler_enabled_user)
+				---@alias widget_handler_enabled<T> fun(self: T, state: widget_handler_enabled_state, user: widget_handler_enabled_user)
 
 					---`true` if the widget is enabled
 					---@alias widget_handler_enabled_state boolean
@@ -253,18 +258,17 @@ function wt.CreateWidget(t)
 					---`true` if the event was flagged as invoked by an action taken by the user
 					---@alias widget_handler_enabled_user boolean
 
-			---@class widget_listener_parent : indexedEventHandler
-			---@field handler widget_handler_parent Handler function to register for call
+			---@class widget_listener_parent<T> : indexedEventHandler
+			---@field handler widget_handler_parent<T> Handler function to register for call when a "parent" event is invoked after `widget:SetParent(...)` was called
 
-				---Called when an "parent" event is invoked after `widget:SetParent(...)` was called
-				---@alias widget_handler_parent fun(self: widget_self, parent: widget)
+				---Called when a "parent" event is invoked after `widget:SetParent(...)` was called
+				---@alias widget_handler_parent<T> fun(self: T, parent: widget)
 
-			---@class widget_listener_child : indexedEventHandler
-			---@field handler widget_handler_child Handler function to register for call
+			---@class widget_listener_child<T> : indexedEventHandler
+			---@field handler widget_handler_child<T> Handler function to register for call when a "child" event is invoked after `widget:AddChild(...)` or `widget:RemoveChild(...)` was called
 
 				---Called when a "child" event is invoked after `widget:AddChild(...)` or `widget:RemoveChild(...)` was called
-				---@alias widget_handler_child fun(self: widget_self, child: widget, removal: boolean?)
-
+				---@alias widget_handler_child<T> fun(self: T, child: widget, removal: boolean?)
 
 	--| Returns
 
@@ -410,79 +414,96 @@ end
 --[[ LIST ]]
 
 ---Create a non-GUI list widget instance managing an ordered array of member items, assigning, creating, deactivating & reactivating child widgets of a specific type
----@param t? list_options Optional parameters
+---@param t? list_parameters Optional parameters
 ---@return list list Reference to the new list instance, utility functions and more wrapped in a widget table
 function wt.CreateList(t)
 
 	--| Parameters
 
 	---Optional parameters
-	---@class list_options : widget_options
+	---@class list_parameters : list_parameters_base, list_parameters_dynamic, widget_parameters
 	---@field typename? typename Typename string to filter the children of this widget by to determine whether to assign them as list items
-	---@field count? integer Number of items to have in the list | ***Default:*** *no limit*
-	---@field options? table<integer, table> Set of optional parameters to set specific items up with
-	---@field listeners? list_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 
-		---@class list_listeners : widget_listeners
-		---@field added? list_listener_added[] Ordered list of functions to call when an "added" event is invoked after a child widget got list membership
-		---@field removed? list_listener_removed[] Ordered list of functions to call when a "removed" event is invoked after a child widget lost list membership
-		---@field updated? list_listener_updated[] Ordered list of functions to call when an "updated" event is invoked after `list:SetCount(...)` was called
-		---@field enabled? list_listener_enabled[] Ordered list of functions to call when an "enabled" event is invoked after `list:SetEnabled(...)` was called
-		---@field [1]? table<string, list_listener[]> Table of key, value pairs of unique event identifier tags to register as custom widget events and ordered lists of handler functions to register for call when the event they are assigned to is invoked
+		---@class list_parameters_base
+		---@field parameters? listItem_parameters Set of optional parameters to set specific items up with
+		---@field listeners? list_listeners<list> Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 
-			---@class list_listener_added : indexedEventHandler
-			---@field handler list_handler_added Handler function to register for call
+			---Set of optional parameters to set specific items up with
+			--- - ***Note:*** Use `@as` annotation to specify the parameter class to be able to get detailed annotations and code completion for the possible parameter fields.
+			--- - ***Example:***
+			--- 	```
+			--- 	{
+			--- 		typename = "Widget", ---@as typename_widget
+			--- 		parameters = {
+			--- 			[1] = {
+			--- 				childIndex = 1,
+			--- 			}
+			--- 		} --[[ @as table<integer, widget_parameters> ]]
+			--- 	}
+			--- 	```
+			---@alias listItem_parameters table<integer, construct_parameters>
 
-				---@alias list_handler_added
-				---| fun(self: list, item: widget) Called when an "added" event is invoked after a child widget got list membership<p>@*param* `self` list ― Reference to the list widget instance</p><p>@*param* `item` widget ― Reference to the child widget item instance</p>
+		---@class list_parameters_dynamic
+		---@field count? integer Number of items to have in the list | ***Default:*** *no limit*
 
-			---@class list_listener_removed : indexedEventHandler
-			---@field handler list_handler_removed Handler function to register for call
+		---@class list_listeners<T> : widget_listeners<T>
+		---@field redefined? list_listener_recounted<T>[] Ordered list of functions to call when an "redefined" event is invoked after `list:Redefine(...)` was called
+		---@field recounted? list_listener_recounted<T>[] Ordered list of functions to call when an "recounted" event is invoked after `list:Recount(...)` was called
+		---@field added? list_listener_added<T>[] Ordered list of functions to call when an "added" event is invoked after a child widget got list membership
+		---@field removed? list_listener_removed<T>[] Ordered list of functions to call when a "removed" event is invoked after a child widget lost list membership
+		---@field updated? list_listener_updated<T>[] Ordered list of functions to call when an "updated" event is invoked after `list:Update(...)` was called
 
-				---@alias list_handler_removed
-				---| fun(self: list, item: widget) Called when a "removed" event is invoked after a child widget lost list membership<p>@*param* `self` list ― Reference to the list widget instance</p><p>@*param* `item` widget ― Reference to the child widget item instance</p>
+			---@class list_listener_redefined<T> : indexedEventHandler
+			---@field handler list_handler_recounted<T> Handler function to register for call when an "redefined" event is invoked after `list:Redefine(...)` was called
 
-			---@class list_listener_updated : indexedEventHandler
-			---@field handler list_handler_recounted Handler function to register for call
+				---@alias list_handler_redefined<T> fun(self: T, typename: typename)
 
-				---@alias list_handler_recounted
-				---| fun(self: list, count: integer) Called when an "recounted" event is invoked after `list:SetCount(...)` was called<p>@*param* `self` list ― Reference to the list widget instance</p>
+			---@class list_listener_recounted<T> : indexedEventHandler
+			---@field handler list_handler_recounted<T> Handler function to register for call when an "recounted" event is invoked after `list:Recount(...)` was called
 
-			---@class list_listener_enabled : indexedEventHandler
-			---@field handler list_handler_enabled Handler function to register for call
+				---@alias list_handler_recounted<T> fun(self: T, count: integer, limited: boolean)
 
-				---Called when an "enabled" event is invoked after `list:SetEnabled(...)` was called<p>@*param* `self` ― Reference to the widget table</p><p>@*param* `state` ― `true` if the widget is enabled</p><p>@*param* `user` ― `true` if the event was flagged as invoked by an action taken by the user</p>
-				---@alias list_handler_enabled fun(self: list, state: boolean, user: boolean)
+			---@class list_listener_added<T> : indexedEventHandler
+			---@field handler list_handler_added<T> Handler function to register for call when an "added" event is invoked after a child widget got list membership
 
-			---@class list_listener : indexedEventHandler
-			---@field handler list_handler Handler function to register for call
+				---@alias list_handler_added<T> fun(self: T, item: widget)
 
-				---Called when a custom event is invoked<p>@*param* `self` ― Reference to the widget table</p><p>@*param* `...` — Any leftover arguments</p>
-				---@alias list_handler fun(self: list, ...: any)
+			---@class list_listener_removed<T> : indexedEventHandler
+			---@field handler list_handler_removed<T> Handler function to register for call when a "removed" event is invoked after a child widget lost list membership
+
+				---@alias list_handler_removed<T> fun(self: T, item: widget)
+
+			---@class list_listener_updated<T> : indexedEventHandler
+			---@field handler list_handler_updated<T> Handler function to register for call when an "updated" event is invoked after `list:Update(...)` was called
+
+				---@alias list_handler_updated<T> fun(self: T)
 
 	--| Returns
 
 	---@class list : widget
 	local _ = {}
 
-		---Update the item list by redefining the filtered typename
+		---Update the item list by redefining the filtered typename, then update the item count (adding new and removing unneeded items) and the item parameters
 		---@param typename typename Typename string to filter the children of this widget by to determine whether to assign them as list items
+		---@param count? integer Number of items to have in the list | ***Default:*** *no limit*
+		---@param parameters? table<integer, table> Set of optional parameters to set specific items up with | ***Default:*** *current set of parameters*
 		---@param lock boolean? If `true`, remove the ability to redefine this list again | ***Default:*** `false`
 		---@param silent? boolean If `false`, invoke "updated" and "added" events and call registered listeners | ***Default:*** `false`
 		---@return boolean # `true` on successful, `false` if the recount was prevented by the list being locked
-		function _:Redefine(typename, lock, silent) return false end
+		function _:Redefine(typename, count, parameters, lock, silent) return false end
 
-		---Update the item list, adding new, removing unneeded or reusing existing inactive child widgets
+		---Update the item list, adding new, removing unneeded or reusing existing inactive child widgets, then update the item parameters
 		---@param count? integer Number of items to have in the list | ***Default:*** *no limit*
+		---@param parameters? table<integer, table> Set of optional parameters to set specific items up with | ***Default:*** *current set of parameters*
 		---@param lock boolean? If `true`, remove the ability to recount this list again | ***Default:*** `false`
 		---@param silent? boolean If `false`, invoke "updated" and "added" events and call registered listeners | ***Default:*** `false`
 		---@return boolean # `true` on successful, `false` if the recount was prevented by the list being locked
-		function _:Recount(count, lock, silent) return false end
+		function _:Recount(count, parameters, lock, silent) return false end
 
-		---Update the list of properties used to set up the list items with
-		---@param properties? table<integer, table> Set of optional parameters to set specific items up with | ***Default:*** *current set of properties*
+		---Update the items in the list via a set of optional parameters
+		---@param parameters? table<integer, table> Set of optional parameters to set specific items up with | ***Default:*** *current set of parameters*
 		---@param silent? boolean If `false`, invoke "updated" and "added" events and call registered listeners | ***Default:*** `false`
-		function _:Update(properties, silent) end
+		function _:Update(parameters, silent) end
 
 		--[ Types ]
 
@@ -494,6 +515,7 @@ function wt.CreateList(t)
 
 		--[ Events ]
 
+		--ADD events
 
 	return _
 end
@@ -502,7 +524,7 @@ end
 --[[ CONTAINER ]]
 
 ---Create a basic GUI container instance
----@param t? container_options Optional parameters
+---@param t? container_parameters Optional parameters
 ---@param lite? liteFlag If `false`, overrule Lite Mode and use full GUI functionality even when `WidgetToolsDB.lite` is `true` | ***Default:*** `true`
 ---@return container|widget container References to the new container [Frame](https://warcraft.wiki.gg/wiki/UIOBJECT_Frame), utility functions and more wrapped in a widget table
 function wt.CreateContainer(t, lite)
@@ -510,12 +532,12 @@ function wt.CreateContainer(t, lite)
 	--| Parameters
 
 	---Optional parameters
-	---@class container_options : widget_options, namedChildFrame, positionableScreenFrame, arrangeableFrame, visibleFrame, initializableContainerFrame, eventFrame
+	---@class container_parameters : widget_parameters, namedChildFrame, positionableScreenFrame, arrangeableFrame, visibleFrame, initializableContainerFrame, eventFrame
 	---@field name? frameName ***Default:*** `"Container"`
 	---@field append? boolean When setting the name, append `t.name` to the name of `t.parent` instead | ***Default:*** `true` if `t.name` ~= nil and `t.parent` ~= nil and `t.parent` ~= `UIParent`
 	---@field width? nonNegativeNumber ***Default:*** `t.parent` and *width of the parent frame* or `0`<ul><li>***Note:*** Setting to 0 will result in the frame not being placed on the screen.</li></ul>
 	---@field height? nonNegativeNumber ***Default:*** `0`<ul><li>***Note:*** If content is added, arranged and `t.arrangement.resize` is `true`, the height will be set dynamically based on the calculated height of the content.</li></ul>
-	---@field listeners? container_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
+	---@field listeners? widget_listeners<container> Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 	---@field arrangement? arrangementRules_container If set, arrange the content added to the container frame during initialization into stacked rows based on the specifications provided in this table
 	---@field initialize? fun(container: container, canvas?: Frame, width: number, height: number, name?: string) This function will be called while setting up the container frame to perform specific tasks like creating content child frames right away<p>@*param* `container` container ― Reference to the container to be set as the parent for child objects created during initialization</p><p>@*param* `width` number The current width of the container frame (0 if `WidgetToolsDB.lite` is `true`)</p><p>@*param* `height` number The current height of the container frame (0 if `WidgetToolsDB.lite` is `true`)</p><p>@*param* `name`? string The name parameter of the container specified at construction</p>
 
@@ -525,22 +547,6 @@ function wt.CreateContainer(t, lite)
 
 			---@class childFrame
 			---@field parentFrame? AnyFrameObject Reference to the frame to set as the parent
-
-		---@class container_listeners : widget_listeners
-		---@field [1]? table<string, container_listener[]> Table of key, value pairs of unique event identifier tags to register as custom widget events and ordered lists of handler functions to register for call when the event they are assigned to is invoked
-		---@field enabled? container_listener_enabled[] Ordered list of functions to call when an "enabled" event is invoked after `container:SetEnabled(...)` was called
-
-			---@class container_listener_enabled : indexedEventHandler
-			---@field handler container_handler_enabled Handler function to register for call
-
-				---Called when an "enabled" event is invoked after `container:SetEnabled(...)` was called<p>@*param* `self` ― Reference to the widget table</p><p>@*param* `state` ― `true` if the widget is enabled</p><p>@*param* `user` ― `true` if the event was flagged as invoked by an action taken by the user</p>
-				---@alias container_handler_enabled fun(self: container, state: boolean, user: boolean)
-
-			---@class container_listener : indexedEventHandler
-			---@field handler container_handler Handler function to register for call
-
-				---Called when a custom event is invoked<p>@*param* `self` ― Reference to the widget table</p><p>@*param* `...` — Any leftover arguments</p>
-				---@alias container_handler fun(self: container, ...: any)
 
 		---@class arrangementRules_container : arrangementRules
 		---@field margins? spacingData_container Inset the content inside the container frame by the specified amount on each side
@@ -577,7 +583,7 @@ function wt.CreateContainer(t, lite)
 end
 
 ---Create a basic GUI container instance with customizable UI elements
----@param t? container_options Optional parameters
+---@param t? customContainer_parameters Optional parameters
 ---@param lite? liteFlag If `false`, overrule Lite Mode and use full GUI functionality even when `WidgetToolsDB.lite` is `true` | ***Default:*** `true`
 ---@return customContainer|widget container References to the new customizable container [Frame](https://warcraft.wiki.gg/wiki/UIOBJECT_Frame), utility functions and more wrapped in a widget table
 function wt.CreateCustomContainer(t, lite)
@@ -585,28 +591,12 @@ function wt.CreateCustomContainer(t, lite)
 	--| Parameters
 
 	---Optional parameters
-	---@class customContainer_options : container_options, backdropData
+	---@class customContainer_parameters : container_parameters, backdropData
 	---@field background? backdropBackgroundData_customContainer Table containing the parameters used for the background
 	---@field border? backdropBorderData_customContainer Table containing the parameters used for the border
-	---@field listeners? customContainer_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
+	---@field listeners? widget_listeners<customContainer> Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 	---@field arrangement? arrangementRules_customContainer If set, arrange the content added to the container frame during initialization into stacked rows based on the specifications provided in this table
 	---@field initialize? fun(container: customContainer, canvas?: Frame|BackdropTemplate, width: number, height: number, name?: string) This function will be called while setting up the container frame to perform specific tasks like creating content child frames right away<p>@*param* `container` container|customContainer ― Reference to the container to be set as the parent for child objects created during initialization</p><p>@*param* `width` number The current width of the container frame (0 if `WidgetToolsDB.lite` is `true`)</p><p>@*param* `height` number The current height of the container frame (0 if `WidgetToolsDB.lite` is `true`)</p><p>@*param* `name`? string The name parameter of the container specified at construction</p>
-
-		---@class customContainer_listeners : widget_listeners
-		---@field [1]? table<string, customContainer_listener[]> Table of key, value pairs of unique event identifier tags to register as custom widget events and ordered lists of handler functions to register for call when the event they are assigned to is invoked
-		---@field enabled? customContainer_listener_enabled[] Ordered list of functions to call when an "enabled" event is invoked after `customContainer:SetEnabled(...)` was called
-
-			---@class customContainer_listener_enabled : indexedEventHandler
-			---@field handler customContainer_handler_enabled Handler function to register for call
-
-				---Called when an "enabled" event is invoked after `customContainer:SetEnabled(...)` was called<p>@*param* `self` ― Reference to the widget table</p><p>@*param* `state` ― `true` if the widget is enabled</p><p>@*param* `user` ― `true` if the event was flagged as invoked by an action taken by the user</p>
-				---@alias customContainer_handler_enabled fun(self: customContainer, state: boolean, user: boolean)
-
-			---@class customContainer_listener : indexedEventHandler
-			---@field handler customContainer_handler Handler function to register for call
-
-				---Called when a custom event is invoked<p>@*param* `self` ― Reference to the widget table</p><p>@*param* `...` — Any leftover arguments</p>
-				---@alias customContainer_handler fun(self: customContainer, ...: any)
 
 		---@class backdropBackgroundData_customContainer
 		---@field texture? backdropBackgroundTextureData_customContainer Parameters used for setting the background texture
@@ -673,7 +663,7 @@ end
 --[ Panel ]
 
 ---Create a GUI container panel instance with customized panel UI
----@param t? panel_options Optional parameters
+---@param t? panel_parameters Optional parameters
 ---@param ancestor? customContainer Reference to an already existing custom container instance to turn into a panel instead of creating a new instance to mutate (reusing its own already set parameters retaining their current values)
 ---@param lite? liteFlag If `false`, overrule Lite Mode and use full GUI functionality even when `WidgetToolsDB.lite` is `true` | ***Default:*** `true`
 ---@return panel|widget panel References to the new panel [Frame](https://warcraft.wiki.gg/wiki/UIOBJECT_Frame), utility functions and more wrapped in a widget table
@@ -682,31 +672,15 @@ function wt.CreatePanel(t, ancestor, lite)
 	--| Parameters
 
 	---Optional parameters
-	---@class panel_options : customContainer_options, labeledChildFrame, describableFrame, positionableScreenFrame, arrangeableFrame, visibleFrame, backdropData, eventFrame
+	---@class panel_parameters : customContainer_parameters, labeledChildFrame, describableFrame, positionableScreenFrame, arrangeableFrame, visibleFrame, backdropData, eventFrame
 	---@field name? frameName ***Default:*** `"Panel"`
 	---@field width? nonNegativeNumber ***Default:*** `t.parent` and *width of the parent frame* - 20 or `0`
 	---@field height? nonNegativeNumber ***Default:*** `0`<ul><li>***Note:*** If content is added, arranged and `t.arrangeContent.resize` is `true`, the height will be set dynamically based on the calculated height of the content.</li></ul>
 	---@field background? backdropBackgroundData_panel Table containing the parameters used for the background
 	---@field border? backdropBorderData_panel Table containing the parameters used for the border
-	---@field listeners? panel_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
+	---@field listeners? widget_listeners<panel> Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 	---@field arrangement? arrangementRules_panel If set, arrange the content added to the container frame during initialization into stacked rows based on the specifications provided in this table
 	---@field initialize? fun(container: panel, canvas?: Frame|BackdropTemplate, width: number, height: number, name?: string) This function will be called while setting up the container frame to perform specific tasks like creating content child frames right away<p>@*param* `container` container|panel ― Reference to the container to be set as the parent for child objects created during initialization</p><p>@*param* `width` number The current width of the container frame (0 if `WidgetToolsDB.lite` is `true`)</p><p>@*param* `height` number The current height of the container frame (0 if `WidgetToolsDB.lite` is `true`)</p><p>@*param* `name`? string The name parameter of the container specified at construction</p>
-
-		---@class panel_listeners : widget_listeners
-		---@field [1]? table<string, panel_listener[]> Table of key, value pairs of unique event identifier tags to register as custom widget events and ordered lists of handler functions to register for call when the event they are assigned to is invoked
-		---@field enabled? panel_listener_enabled[] Ordered list of functions to call when an "enabled" event is invoked after `panel:SetEnabled(...)` was called
-
-			---@class panel_listener_enabled : indexedEventHandler
-			---@field handler panel_handler_enabled Handler function to register for call
-
-				---Called when an "enabled" event is invoked after `panel:SetEnabled(...)` was called<p>@*param* `self` ― Reference to the widget table</p><p>@*param* `state` ― `true` if the widget is enabled</p><p>@*param* `user` ― `true` if the event was flagged as invoked by an action taken by the user</p>
-				---@alias panel_handler_enabled fun(self: panel, state: boolean, user: boolean)
-
-			---@class panel_listener : indexedEventHandler
-			---@field handler panel_handler Handler function to register for call
-
-				---Called when a custom event is invoked<p>@*param* `self` ― Reference to the widget table</p><p>@*param* `...` — Any leftover arguments</p>
-				---@alias panel_handler fun(self: panel, ...: any)
 
 		---@class labeledChildFrame : titledChildObject, labeledObject_base
 
@@ -796,39 +770,25 @@ end
 --[[ ACTION ]]
 
 ---Create a non-GUI action widget instance with custom trigger logic
----@param t? action_options Optional parameters
+---@param t? action_parameters Optional parameters
 ---@return action action Reference to the new action instance, utility functions and more wrapped in a widget table
 function wt.CreateAction(t, ancestor)
 
 	--| Parameters
 
 	---Optional parameters
-	---@class action_options : widget_options
+	---@class action_parameters : widget_parameters
 	---@field action? fun(self: action, user?: boolean) Function to call when the action is triggered<p>@*param* `self` action — Reference to the widget table</p><p>@*param* `user`? boolean — Marking whether the call is due to a user interaction or not | ***Default:*** `false`</p>
-	---@field listeners? action_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
+	---@field listeners? action_listeners<action> Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 
-		---@class action_listeners : widget_listeners
-		---@field [1]? table<string, action_listener[]> Table of key, value pairs of unique event identifier tags to register as custom widget events and ordered lists of handler functions to register for call when the event they are assigned to is invoked
-		---@field triggered? action_listener_triggered[] Ordered list of functions to call when a "triggered" event is invoked after `action:trigger(...)` was called
-		---@field enabled? action_listener_enabled[] Ordered list of functions to call when an "enabled" event is invoked after `action:SetEnabled(...)` was called
+		---@class action_listeners<T> : widget_listeners<T>
+		---@field triggered? action_listener_triggered<T>[] Ordered list of functions to call when a "triggered" event is invoked after `action:Trigger(...)` was called
 
-			---@class action_listener_triggered : indexedEventHandler
-			---@field handler action_handler_triggered Handler function to register for call
+			---@class action_listener_triggered<T> : indexedEventHandler
+			---@field handler action_handler_triggered<T> Handler function to register for call when a "triggered" event is invoked after `action:Trigger(...)` was called
 
-				---Called when a "triggered" event is invoked after `action:trigger(...)` was called<p>@*param* `self` ― Reference to the widget table</p><p>@*param* `user` ― `true` if the event was flagged as invoked by an action taken by the user</p>
-				---@alias action_handler_triggered fun(self: action, user: boolean)
-
-			---@class action_listener_enabled : indexedEventHandler
-			---@field handler action_handler_enabled Handler function to register for call
-
-				---Called when an "enabled" event is invoked after `action:SetEnabled(...)` was called<p>@*param* `self` ― Reference to the widget table</p><p>@*param* `state` ― `true` if the widget is enabled</p><p>@*param* `user` ― `true` if the event was flagged as invoked by an action taken by the user</p>
-				---@alias action_handler_enabled fun(self: action, state: boolean, user: boolean)
-
-			---@class action_listener : indexedEventHandler
-			---@field handler action_handler Handler function to register for call
-
-				---Called when a custom event is invoked<p>@*param* `self` ― Reference to the widget table</p><p>@*param* `...` — Any leftover arguments</p>
-				---@alias action_handler fun(self: action, ...: any)
+				---Called when a "triggered" event is invoked after `action:Trigger(...)` was called<p>@*param* `self` ― Reference to the widget table</p><p>@*param* `user` ― `true` if the event was flagged as invoked by an action taken by the user</p>
+				---@alias action_handler_triggered<T> fun(self: T, user: boolean)
 
 	--| Returns
 
@@ -882,7 +842,7 @@ end
 --[ Button ]
 
 ---Create a Blizzard button GUI frame instance with enhanced widget functionality
----@param t? actionButton_options Optional parameters
+---@param t? actionButton_parameters Optional parameters
 ---@param ancestor? action Reference to an already existing action instance to turn into a button instead of creating a new instance to mutate (reusing its own already set parameters retaining their current values)
 ---@param lite? liteFlag If `false`, overrule Lite Mode and use full GUI functionality even when `WidgetToolsDB.lite` is `true` | ***Default:*** `true`
 ---@return actionButton|action # References to the new [Button](https://warcraft.wiki.gg/wiki/UIOBJECT_Button), utility functions and more wrapped in a widget table
@@ -891,14 +851,14 @@ function wt.CreateButton(t, ancestor, lite)
 	--| Parameters
 
 	---Optional parameters
-	---@class actionButton_options : action_options, labeledChildFrame, tooltipDescribableWidget, arrangeableFrame, positionableFrame, visibleFrame, eventFrame
+	---@class actionButton_parameters : action_parameters, labeledChildFrame, tooltipDescribableWidget, arrangeableFrame, positionableFrame, visibleFrame, eventFrame
 	---@field name? frameName ***Default:*** `"Button"`
 	---@field titleOffset? offsetData Offset the position of the label of the button
 	---@field width? nonNegativeNumber ***Default:*** `80`
 	---@field height? nonNegativeNumber ***Default:*** `22`
 	---@field font? labelFontOptions_highlight
 	---@field action? fun(self: actionButton, user?: boolean) Function to call when the action is triggered<p>@*param* `self` actionButton — Reference to the widget table</p><p>@*param* `user`? boolean — Marking whether the call is due to a user interaction or not | ***Default:*** `false`</p>
-	---@field listeners? button_listeners|action_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
+	---@field listeners? action_listeners<actionButton> Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 	---@field events? scriptHandlers_Button
 
 		---List of the [FontObject](https://warcraft.wiki.gg/wiki/UIOBJECT_Font#List_of_Font_Objects) object names to be used for the label | ***Default:*** *normal sized default Blizzard UI fonts*
@@ -907,29 +867,6 @@ function wt.CreateButton(t, ancestor, lite)
 		---@field normal? string Name of the [FontObject](https://warcraft.wiki.gg/wiki/UIOBJECT_Font#List_of_Font_Objects) to be used when the widget is in its regular state | ***Default:*** `"GameFontNormal"`
 		---@field highlight? string Name of the [FontObject](https://warcraft.wiki.gg/wiki/UIOBJECT_Font#List_of_Font_Objects) to be used when the widget is being hovered | ***Default:*** `"GameFontHighlight"`
 		---@field disabled? string Name of the [FontObject](https://warcraft.wiki.gg/wiki/UIOBJECT_Font#List_of_Font_Objects) to be used when the widget is disabled | ***Default:*** `"GameFontDisable"`
-
-		---@class button_listeners : action_listeners
-		---@field [1]? table<string, button_listener[]> Table of key, value pairs of unique event identifier tags to register as custom widget events and ordered lists of handler functions to register for call when the event they are assigned to is invoked
-		---@field trigger? button_listener_triggered[] Ordered list of functions to call when a "triggered" event is invoked after `button:trigger(...)` was called
-		---@field enabled? button_listener_enabled[] Ordered list of functions to call when an "enabled" event is invoked after `button:SetEnabled(...)` was called
-
-			---@class button_listener_triggered : indexedEventHandler
-			---@field handler button_handler_triggered Handler function to register for call
-
-				---Called when a "triggered" event is invoked after `button:trigger(...)` was called<p>@*param* `self` ― Reference to the widget table</p><p>@*param* `user` ― `true` if the event was flagged as invoked by an button taken by the user</p>
-				---@alias button_handler_triggered fun(self: actionButton)
-
-			---@class button_listener_enabled : indexedEventHandler
-			---@field handler button_handler_enabled Handler function to register for call
-
-				---Called when an "enabled" event is invoked after `button:SetEnabled(...)` was called<p>@*param* `self` ― Reference to the widget table</p><p>@*param* `state` ― `true` if the widget is enabled</p><p>@*param* `user` ― `true` if the event was flagged as invoked by an action taken by the user</p>
-				---@alias button_handler_enabled fun(self: actionButton, state: boolean, user: boolean)
-
-			---@class button_listener : indexedEventHandler
-			---@field handler button_handler Handler function to register for call
-
-				---Called when a custom event is invoked<p>@*param* `self` ― Reference to the widget table</p><p>@*param* `...` — Any leftover arguments</p>
-				---@alias button_handler fun(self: actionButton, ...: any)
 
 		--- - ***Note:*** Use `t.onEvent` to set [`"OnEvent"`](https://warcraft.wiki.gg/wiki/UIHANDLER_OnEvent) handlers for global events.
 		--- - ***Note:*** Use `t.attributes` to set [`"OnAttributeChanged"`](https://warcraft.wiki.gg/wiki/UIHANDLER_OnEvent) handlers for custom frame attribute change events.
@@ -986,7 +923,7 @@ function wt.CreateButton(t, ancestor, lite)
 end
 
 ---Create a Blizzard button GUI frame instance with customizable UI elements and enhanced widget functionality
----@param t? customButton_options Optional parameters
+---@param t? customButton_parameters Optional parameters
 ---@param ancestor? action Reference to an already existing action instance to turn into a custom button instead of creating a new instance to mutate (reusing its own already set parameters retaining their current values)
 ---@param lite? liteFlag If `false`, overrule Lite Mode and use full GUI functionality even when `WidgetToolsDB.lite` is `true` | ***Default:*** `true`
 ---@return customButton|action # References to the new [Button](https://warcraft.wiki.gg/wiki/UIOBJECT_Button) (inheriting [BackdropTemplate](https://warcraft.wiki.gg/wiki/BackdropTemplate)), utility functions and more wrapped in a widget table
@@ -995,10 +932,10 @@ function wt.CreateCustomButton(t, ancestor, lite)
 	--| Parameters
 
 	---Optional parameters
-	---@class customButton_options : actionButton_options, customizableObject
+	---@class customButton_parameters : actionButton_parameters, customizableObject
 	---@field font? labelFontOptions_small_highlight Table of the [FontObject](https://warcraft.wiki.gg/wiki/UIOBJECT_Font#List_of_Font_Objects) object names to be used for the label | ***Default:*** *small default Blizzard UI fonts*<ul><li>***Note:*** A new font object (or a modified copy of an existing one) can be created via <code><i>WidgetToolbox</i>.CreateFont(...)</code> (even within this table definition).</li></ul>
 	---@field action? fun(self: customButton, user?: boolean) Function to call when the action is triggered<p>@*param* `self` customButton — Reference to the widget table</p><p>@*param* `user`? boolean — Marking whether the call is due to a user interaction or not | ***Default:*** `false`</p>
-	---@field listeners? customButton_listeners|action_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
+	---@field listeners? action_listeners<customButton> Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 
 		---@class customizableObject
 		---@field backdrop? backdropData Parameters to set the custom backdrop with
@@ -1009,29 +946,6 @@ function wt.CreateCustomButton(t, ancestor, lite)
 		---@field normal? string Name of the [FontObject](https://warcraft.wiki.gg/wiki/UIOBJECT_Font#List_of_Font_Objects) to be used when the widget is in its regular state | ***Default:*** `"GameFontNormalSmall"`
 		---@field highlight? string Name of the [FontObject](https://warcraft.wiki.gg/wiki/UIOBJECT_Font#List_of_Font_Objects) to be used when the widget is being hovered | ***Default:*** `"GameFontHighlightSmall"`
 		---@field disabled? string Name of the [FontObject](https://warcraft.wiki.gg/wiki/UIOBJECT_Font#List_of_Font_Objects) to be used when the widget is disabled | ***Default:*** `"GameFontDisableSmall"`
-
-		---@class customButton_listeners : action_listeners
-		---@field [1]? table<string, customButton_listener[]> Table of key, value pairs of unique event identifier tags to register as custom widget events and ordered lists of handler functions to register for call when the event they are assigned to is invoked
-		---@field trigger? customButton_listener_triggered[] Ordered list of functions to call when a "triggered" event is invoked after `customButton:trigger(...)` was called
-		---@field enabled? customButton_listener_enabled[] Ordered list of functions to call when an "enabled" event is invoked after `customButton:SetEnabled(...)` was called
-
-			---@class customButton_listener_triggered : indexedEventHandler
-			---@field handler customButton_handler_triggered Handler function to register for call
-
-				---Called when a "triggered" event is invoked after `customButton:trigger(...)` was called<p>@*param* `self` ― Reference to the widget table</p><p>@*param* `user` ― `true` if the event was flagged as invoked by an customButton taken by the user</p>
-				---@alias customButton_handler_triggered fun(self: customButton)
-
-			---@class customButton_listener_enabled : indexedEventHandler
-			---@field handler customButton_handler_enabled Handler function to register for call
-
-				---Called when an "enabled" event is invoked after `customButton:SetEnabled(...)` was called<p>@*param* `self` ― Reference to the widget table</p><p>@*param* `state` ― `true` if the widget is enabled</p><p>@*param* `user` ― `true` if the event was flagged as invoked by an action taken by the user</p>
-				---@alias customButton_handler_enabled fun(self: customButton, state: boolean, user: boolean)
-
-			---@class customButton_listener : indexedEventHandler
-			---@field handler customButton_handler Handler function to register for call
-
-				---Called when a custom event is invoked<p>@*param* `self` ― Reference to the widget table</p><p>@*param* `...` — Any leftover arguments</p>
-				---@alias customButton_handler fun(self: customButton, ...: any)
 
 	--| Returns
 
@@ -1084,67 +998,32 @@ end
 --[[ DATAMANAGER ]]
 
 ---Create a non-GUI datamanager widget instance with generic data management logic
----@param t? datamanager_options Optional parameters
+---@param t? datamanager_parameters Optional parameters
 ---@return datamanager datamanager Reference to the new datamanager widget, utility functions and more wrapped in a widget table
 function wt.CreateDatamanager(t)
 
 	--| Parameters
 
 	---Optional parameters
-	---@class datamanager_options : widget_options
-	---@field listeners? datamanager_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
-	---@field value? any The starting state of the widget to set during initialization | ***Default:*** `t.data.read()` or `t.default` if invalid
-	---@field default? any Default value of the widget | ***Default:*** `nil`
+	---@class datamanager_parameters : widget_parameters
+	---@field value? datamanager_value The starting state of the widget to set during initialization | ***Default:*** `t.data.reader()` or `t.default` if invalid
+	---@field default? datamanager_value_default Default value of the widget | ***Default:*** `nil`
 	---@field reader? datamanager_reader
 	---@field writer? datamanager_writer
 	---@field instantSave? boolean Immediately commit the data to storage whenever it's changed via the widget | ***Default:*** `true`
 	---@field dataManagement? settingsData If set, register this widget to settings data management for batched data saving & loading and handling data changes
+	---@field listeners? datamanager_listeners<datamanager, datamanager_value> Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 
-		---@class datamanager_listeners : widget_listeners
-		---@field [1]? table<string, datamanager_listener[]> Table of key, value pairs of unique event identifier tags to register as custom widget events and ordered lists of handler functions to register for call when the event they are assigned to is invoked
-		---@field loaded? datamanager_listener_loaded[] Ordered list of functions to call when an "loaded" event is invoked after the data of this widget has been loaded from storage
-		---@field saved? datamanager_listener_saved[] Ordered list of functions to call when an "saved" event is invoked after the data of this widget has been saved to storage
-		---@field changed? datamanager_listener_changed[] Ordered list of functions to call when a "changed" event is invoked after `datamanager:SetValue(...)` was called
-		---@field enabled? datamanager_listener_enabled[] Ordered list of functions to call when an "enabled" event is invoked after `datamanager:SetEnabled(...)` was called
+		---@alias datamanager_value any
 
-			---@class datamanager_listener_loaded : indexedEventHandler
-			---@field handler datamanager_handler_loaded Handler function to register for call
-
-				---Called when an "loaded" event is invoked after the data of this widget has been loaded from storage<p>@*param* `self` ― Reference to the widget table</p><p>@*param* `success` ― `true` if data was returned by `t.data.read()` and it was loaded to the widget</p>
-				---@alias datamanager_handler_loaded fun(self: datamanager, success: boolean)
-
-			---@class datamanager_listener_saved : indexedEventHandler
-			---@field handler datamanager_handler_saved Handler function to register for call
-
-				---Called when an "saved" event is invoked after the data of this widget has been saved to storage<p>@*param* `self` ― Reference to the widget table</p><p>@*param* `success` ― `true` if data was committed successfully via `t.data.write(...)`</p>
-				---@alias datamanager_handler_saved fun(self: datamanager, success: boolean)
-
-			---@class datamanager_listener_changed : indexedEventHandler
-			---@field handler datamanager_handler_changed Handler function to register for call
-
-				---Called when a "changed" event is invoked after `datamanager:SetValue(...)` was called<p>@*param* `self` ― Reference to the binary widget</p><p>@*param* `value` ― Current value of the widget</p><p>@*param* `user` ― `true` if the event was flagged as invoked by an action taken by the user</p>
-				---@alias datamanager_handler_changed fun(self: datamanager, value: any, user: boolean)
-
-			---@class datamanager_listener_enabled : indexedEventHandler
-			---@field handler datamanager_handler_enabled Handler function to register for call
-
-				---Called when an "enabled" event is invoked after `datamanager:SetEnabled(...)` was called<p>@*param* `self` ― Reference to the widget table</p><p>@*param* `state` ― `true` if the widget is enabled</p><p>@*param* `user` ― `true` if the event was flagged as invoked by an action taken by the user</p>
-				---@alias datamanager_handler_enabled fun(self: datamanager, state: boolean, user: boolean)
-
-			---@class datamanager_listener : indexedEventHandler
-			---@field handler datamanager_handler Handler function to register for call
-
-				---Called when a custom event is invoked<p>@*param* `self` ― Reference to the widget table</p><p>@*param* `...` — Any leftover arguments</p>
-				---@alias datamanager_handler fun(self: datamanager, ...: any)
+		---***Default:*** `nil`
+		---@alias datamanager_value_default datamanager_value?
 
 		---Utility called to read the data from storage (and convert, evaluate or modify it as needed)<p>@*return* `data` — ***Default:*** `nil`</p>
-		---@alias datamanager_reader fun(): data: datamanager_data
-
-			---***Default:*** `nil`
-			---@alias datamanager_data any
+		---@alias datamanager_reader fun(): data: datamanager_value_default
 
 		---Utility called to write the data to storage (and convert, evaluate or modify it as needed)<p>@*param* `data` — ***Default:*** `nil`</p>
-		---@alias datamanager_writer fun(data: datamanager_data)
+		---@alias datamanager_writer fun(data: datamanager_value_default)
 
 		---@class settingsData
 		---@field category? string A unique string used for categorizing settings data management rules & change handler scripts | ***Default:*** `"WidgetTools"` *(register as a global rule)*
@@ -1152,9 +1031,32 @@ function wt.CreateDatamanager(t)
 		---@field index? integer Set when to place this widget in the execution order when saving or loading batched settings data | ***Default:*** *last position*
 		---@field onChange? table<string|integer, function|string> table<string|integer, function|string> List of new or already defined functions to call after the value of the widget was changed by the user or via settings data management<ul><li><code>[<i>key</i>]</code>? string|integer ― A unique string appended to `category` to point to a newly defined function to be added to settings data management or just the index of the next function name | ***Default:*** *next assigned index*</li><li><code>[<i>value</i>]</code> function|string ― The new function to register under its unique key, or the key of an already existing function</li><ul><li>***Note:*** Function definitions will be replaced by key references when they are registered to settings data management. Functions registered under duplicate keys are overwritten.</li></ul></ul>
 
+		---@class datamanager_listeners<T, V> : widget_listeners<T>
+		---@field changed? datamanager_listener_changed<T, V>[] Ordered list of functions to call when a "changed" event is invoked after `datamanager:SetValue(...)` was called
+		---@field loaded? datamanager_listener_loaded<T>[] Ordered list of functions to call when a "loaded" event is invoked after `datamanager:Load(...)` was called
+		---@field saved? datamanager_listener_saved<T>[] Ordered list of functions to call when a "saved" event is invoked after `datamanager:Save(...)` was called
+
+			---@class datamanager_listener_changed<T, V> : indexedEventHandler
+			---@field handler datamanager_handler_changed<T, V> Handler function to register for call when a "changed" event is invoked after `datamanager:SetValue(...)` was called
+
+				---Called when a "changed" event is invoked after `datamanager:SetValue(...)` was called<p>@*param* `self` ― Reference to the binary widget</p><p>@*param* `value` ― Current value of the widget</p><p>@*param* `user` ― `true` if the event was flagged as invoked by an action taken by the user</p>
+				---@alias datamanager_handler_changed<T, V> fun(self: T, value: V, user: boolean)
+
+			---@class datamanager_listener_loaded<T> : indexedEventHandler
+			---@field handler datamanager_handler_loaded<T> Handler function to register for call when an "loaded" event is invoked after `datamanager:Load(...)` was called
+
+				---Called when an "loaded" event is invoked after `datamanager:Load(...)` was called<p>@*param* `self` ― Reference to the widget table</p><p>@*param* `success` ― `true` if data was returned by `t.data.reader()` and it was loaded to the widget</p>
+				---@alias datamanager_handler_loaded<T> fun(self: T, success: boolean)
+
+			---@class datamanager_listener_saved<T> : indexedEventHandler
+			---@field handler datamanager_handler_saved<T> Handler function to register for call when an "saved" event is invoked after `datamanager:Save(...)` was called
+
+				---Called when an "saved" event is invoked after `datamanager:Save(...)` was called<p>@*param* `self` ― Reference to the widget table</p><p>@*param* `success` ― `true` if data was committed successfully via `t.data.write(...)`</p>
+				---@alias datamanager_handler_saved<T> fun(self: T, success: boolean)
+
 	--| Returns
 
-	---@class datamanager : widget
+	---@class datamanager : widget --REPLACE with generic datamanager<V> to support value-typed overloads and prevent function signature definition duplication
 	local _ = {}
 
 		--[ Types ]
@@ -1178,6 +1080,11 @@ function wt.CreateDatamanager(t)
 		---@param callIndex? eventHandlerCallIndex Set when to call the handler function in the execution order | ***Default:*** *last position*
 		function _:AddListener_enabled(handler, callIndex) end
 
+		---Register a listener for a "changed" widget event to call the specified handler on trigger
+		---@param handler datamanager_handler_changed Called when a "changed" event is invoked after `datamanager:SetValue(...)` was called
+		---@param callIndex? eventHandlerCallIndex Set when to call the handler function in the execution order | ***Default:*** *last position*
+		function _:AddListener_changed(handler, callIndex) end
+
 		---Register a listener for a "loaded" widget event to call the specified handler on trigger
 		---@param handler datamanager_handler_loaded Called when an "loaded" event is invoked after the data of this widget has been loaded from storage
 		---@param callIndex? eventHandlerCallIndex Set when to call the handler function in the execution order | ***Default:*** *last position*
@@ -1188,25 +1095,18 @@ function wt.CreateDatamanager(t)
 		---@param callIndex? eventHandlerCallIndex Set when to call the handler function in the execution order | ***Default:*** *last position*
 		function _:AddListener_saved(handler, callIndex) end
 
-		---Register a listener for a "changed" widget event to call the specified handler on trigger
-		---@param handler datamanager_handler_changed Called when a "changed" event is invoked after `datamanager:SetValue(...)` was called
-		---@param callIndex? eventHandlerCallIndex Set when to call the handler function in the execution order | ***Default:*** *last position*
-		function _:AddListener_changed(handler, callIndex) end
-
 		--[ Value ]
 
 		---Validate a value to be accepted by the widget
-		---@param value? datamanager_value_currentDefault ***Default:*** *current value*
+		---@param value? datamanager_value_optional ***Default:*** *current value*
 		---@return datamanager_value
 		function _:Verify(value) end
 
 			---***Default:*** *current value*
-			---@alias datamanager_value_currentDefault datamanager_value?
-
-				---@alias datamanager_value any
+			---@alias datamanager_value_optional datamanager_value?
 
 		---Turn a value into a formatted string
-		---@param value datamanager_value_currentDefault ***Default:*** *current value*
+		---@param value datamanager_value_optional ***Default:*** *current value*
 		---@return string
 		function _:Format(value) return "" end
 
@@ -1215,19 +1115,11 @@ function wt.CreateDatamanager(t)
 		function _:GetValue() end
 
 		---Verify and set the value of the widget
-		---@param value datamanager_value_readDefault ***Default:*** `t.data.read()` or *current default value*
+		---@param value datamanager_value_optional ***Default:*** *current value*
 		---@param handleChanges? boolean If `true`, call the specified `t.onChange` handlers | ***Default:*** `true`
 		---@param user? boolean If `true`, mark the call as being the result of a user interaction | ***Default:*** `false`
 		---@param silent? boolean If `false`, invoke a "changed" event and call registered listeners | ***Default:*** `false`
 		function _:SetValue(value, handleChanges, user, silent) end
-
-			---***Default:*** `t.data.read()` or *current default value*
-			---@alias datamanager_value_readDefault datamanager_value?
-
-		---Turn a value into a formatted string
-		---@param value datamanager_value_currentDefault ***Default:*** *current value*
-		---@return string
-		function _:Format(value) return "" end
 
 		--| Default
 
@@ -1236,11 +1128,8 @@ function wt.CreateDatamanager(t)
 		function _:GetDefault() end
 
 		---Set the default value
-		---@param value datamanager_default ***Default:*** *current default value*
+		---@param value datamanager_value_optional ***Default:*** *current value*
 		function _:SetDefault(value) end
-
-			---***Default:*** *current default value*
-			---@alias datamanager_default any?
 
 		---Set and load the stored data managed by the widget to the currently set default value
 		---@param handleChanges? boolean If `true`, call the specified `t.onChange` handlers | ***Default:*** `true`
@@ -1282,59 +1171,30 @@ end
 --[[ BINARY ]]
 
 ---Create a non-GUI binary datamanager widget instance with boolean data management logic
----@param t? binary_options Optional parameters
+---@param t? binary_parameters Optional parameters
 ---@return binary binary Reference to the new binary widget, utility functions and more wrapped in a widget table
 function wt.CreateBinary(t)
 
 	--| Parameters
 
 	---Optional parameters
-	---@class binary_options : datamanager_options
-	---@field listeners? binary_listeners|datamanager_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
-	---@field value? boolean The starting state of the widget to set during initialization | ***Default:*** `t.data.read()` or `t.default` if invalid
-	---@field default? boolean Default value of the widget | ***Default:*** `false`
+	---@class binary_parameters : datamanager_parameters
+	---@field value? binary_value The starting state of the widget to set during initialization | ***Default:*** `t.data.reader()` or `t.default` if invalid
+	---@field default? binary_value_default Default value of the widget | ***Default:*** `false`
+	---@field reader? binary_reader
+	---@field writer? binary_writer
+	---@field listeners? datamanager_listeners<binary, binary_value> Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 
-		---@class binary_listeners : datamanager_listeners
-		---@field [1]? table<string, binary_listener[]> Table of key, value pairs of unique event identifier tags to register as custom widget events and ordered lists of handler functions to register for call when the event they are assigned to is invoked
-		---@field loaded? binary_listener_loaded[] Ordered list of functions to call when an "loaded" event is invoked after the data of this widget has been loaded from storage
-		---@field saved? binary_listener_saved[] Ordered list of functions to call when an "saved" event is invoked after the data of this widget has been saved to storage
-		---@field changed? binary_listener_changed[] Ordered list of functions to call when a "changed" event is invoked after `binary:SetState(...)` was called
-		---@field enabled? binary_listener_enabled[] Ordered list of functions to call when an "enabled" event is invoked after `binary:SetEnabled(...)` was called
+		---@alias binary_value boolean
 
-			---@class binary_listener_loaded : indexedEventHandler
-			---@field handler binary_handler_loaded Handler function to register for call
+		---***Default:*** `false`
+		---@alias binary_value_default binary_value?
 
-				---Called when an "loaded" event is invoked after the data of this widget has been loaded from storage<p>@*param* `self` ― Reference to the widget table</p><p>@*param* `success` ― `true` if data was returned by `t.data.read()` and it was loaded to the widget</p>
-				---@alias binary_handler_loaded fun(self: binary, success: boolean)
+		---Utility called to read the data from storage (and convert, evaluate or modify it as needed)<p>@*return* `data` — ***Default:*** `false`</p>
+		---@alias binary_reader fun(): data: binary_value_default
 
-			---@class binary_listener_saved : indexedEventHandler
-			---@field handler binary_handler_saved Handler function to register for call
-
-				---Called when an "saved" event is invoked after the data of this widget has been saved to storage<p>@*param* `self` ― Reference to the widget table</p><p>@*param* `success` ― `true` if data was committed successfully via `t.data.write(...)`</p>
-				---@alias binary_handler_saved fun(self: binary, success: boolean)
-
-			---@class binary_listener_changed : indexedEventHandler
-			---@field handler binary_handler_changed Handler function to register for call
-
-				---Called when a "changed" event is invoked after `binary:SetState(...)` was called<p>@*param* `self` ― Reference to the binary widget</p><p>@*param* `state` ― `true` if the widget is enabled</p><p>@*param* `user` ― `true` if the event was flagged as invoked by an action taken by the user</p>
-				---@alias binary_handler_changed fun(self: binary, state: boolean, user: boolean)
-
-			---@class binary_listener_enabled : indexedEventHandler
-			---@field handler binary_handler_enabled Handler function to register for call
-
-				---Called when an "enabled" event is invoked after `binary:SetEnabled(...)` was called<p>@*param* `self` ― Reference to the widget table</p><p>@*param* `state` ― `true` if the widget is enabled</p><p>@*param* `user` ― `true` if the event was flagged as invoked by an action taken by the user</p>
-				---@alias binary_handler_enabled fun(self: binary, state: boolean, user: boolean)
-
-			---@class binary_listener : indexedEventHandler
-			---@field handler binary_handler Handler function to register for call
-
-				---Called when a custom event is invoked<p>@*param* `self` ― Reference to the widget table</p><p>@*param* `...` — Any leftover arguments</p>
-				---@alias binary_handler fun(self: binary, ...: any)
-
-
-
-	---
-	---@alias binary_data boolean? ***Default:*** `false`
+		---Utility called to write the data to storage (and convert, evaluate or modify it as needed)<p>@*param* `data` — ***Default:*** `false`</p>
+		---@alias binary_writer fun(data: binary_value_default)
 
 	--| Returns
 
@@ -1351,79 +1211,57 @@ function wt.CreateBinary(t)
 
 		--[ Events ]
 
-		---@class binary_addListener : datamanager_addListener
-		---@field [string] fun(handler: binary_handler, callIndex?: integer) Register a listener for a custom widget event
-		local addListener = {}
+		---Register a listener for a custom event to call the specified handler on trigger
+		---@param event eventTag Unique event identifier tag
+		---@param handler binary_handler Called when a custom event is invoked
+		---@param callIndex? eventHandlerCallIndex Set when to call the handler function in the execution order | ***Default:*** *last position*
+		function _:AddListener(event, handler, callIndex) end
 
-			---Register a listener for a "loaded" widget event
-			---@param handler binary_handler_loaded Handler function to call on trigger
-			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
-			function _:AddListener_loaded(handler, callIndex) end
+		---Register a listener for an "enabled" event to call the specified handler on trigger
+		---@param handler binary_handler_enabled Called when an "enabled" event is invoked after `binary:SetEnabled(...)` was called
+		---@param callIndex? eventHandlerCallIndex Set when to call the handler function in the execution order | ***Default:*** *last position*
+		function _:AddListener_enabled(handler, callIndex) end
 
-			---Register a listener for a "saved" widget event
-			---@param handler binary_handler_saved Handler function to call on trigger
-			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
-			function _:AddListener_saved(handler, callIndex) end
+		---Register a listener for a "loaded" widget event to call the specified handler on trigger
+		---@param handler binary_handler_loaded Called when an "loaded" event is invoked after the data of this widget has been loaded from storage
+		---@param callIndex? eventHandlerCallIndex Set when to call the handler function in the execution order | ***Default:*** *last position*
+		function _:AddListener_loaded(handler, callIndex) end
 
-			---Register a listener for a "changed" widget event
-			---@param handler binary_handler_changed Handler function to call on trigger
-			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
-			function _:AddListener_changed(handler, callIndex) end
+		---Register a listener for a "saved" widget event to call the specified handler on trigger
+		---@param handler binary_handler_saved Called when an "saved" event is invoked after the data of this widget has been saved to storage
+		---@param callIndex? eventHandlerCallIndex Set when to call the handler function in the execution order | ***Default:*** *last position*
+		function _:AddListener_saved(handler, callIndex) end
 
-			---Register a listener for an "enabled" widget event
-			---@param handler binary_handler_enabled Handler function to call on trigger
-			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
-			function _:AddListener_enabled(handler, callIndex) end
+		---Register a listener for a "changed" widget event to call the specified handler on trigger
+		---@param handler binary_handler_changed Called when a "changed" event is invoked after `binary:SetValue(...)` was called
+		---@param callIndex? eventHandlerCallIndex Set when to call the handler function in the execution order | ***Default:*** *last position*
+		function _:AddListener_changed(handler, callIndex) end
 
-		--[ Data ]
+		--[ Value ]
 
 		---Validate a value to be accepted by the widget
-		---@param value? any
-		---***
-		---@return boolean # ***Default:*** `false`
+		---@param value? binary_value_optional ***Default:*** *current value*
+		---@return binary_value
 		function _:Verify(value) return false end
 
-		---Turn a logical state into formatted string
-		---***
-		---@param state? boolean ***Default:*** *current value*
+			---***Default:*** *current value*
+			---@alias binary_value_optional binary_value?
+
+		---Turn a logical state value into a formatted string
+		---@param value binary_value_optional ***Default:*** *current value*
 		---@return string
-		function _:Format(state) return "" end
+		function _:Format(value) return "" end
 
-		---Verify and save the provided data or the current value of the widget to storage via the specified writer utility
-		---***
-		---@param state? boolean Data to be saved | ***Default:*** *current value*
-		---@param silent? boolean If `false`, invoke a "saved" event and call registered listeners | ***Default:*** `false`
-		function _:SaveData(state, silent) end
-
-		---Get the currently stored data via the specified reader utility
-		---@return boolean # ***Default:*** *current value*
-		function _:GetData() return false end
-
-		---Verify and save the provided data to storage via the specified writer utility then load it to the widget via `t.loadData()`
-		---***
-		---@param state? boolean Data to be saved | ***Default:*** *current value*
-		---@param handleChanges? boolean If `true`, call the specified `t.onChange` handlers | ***Default:*** `true`
-		---@param silent? boolean If `false`, invoke "loaded" and "saved" events and call registered listeners | ***Default:*** `false`
-		function _:SetData(state, handleChanges, silent) end
-
-		---Get the currently set default value
-		---@return boolean
-		function _:GetDefault() return false end
-
-		---Set the default value
-		---@param state? boolean ***Default:*** `false`
-		function _:SetDefault(state) end
-
-		---Returns the current logical state of the widget
-		---@return boolean
+		---Returns the current value of the widget
+		---@return binary_value
 		function _:GetValue() return false end
 
-		---Verify and set the logical state of the widget to the provided state
+		---Verify and set the value of the widget
+		---@param value? binary_value_optional ***Default:*** *current value*
 		---@param handleChanges? boolean If `true`, call the specified `t.onChange` handlers | ***Default:*** `true`
-		---@param state? boolean ***Default:*** `false`
 		---@param user? boolean If `true`, mark the call as being the result of a user interaction | ***Default:*** `false`
-		---@param silent? boolean If `false`, invoke a "flipped" event and call registered listeners | ***Default:*** `false`
-		function _:SetValue(state, handleChanges, user, silent) end
+		---@param silent? boolean If `false`, invoke a "changed" event and call registered listeners | ***Default:*** `false`
+		function _:SetValue(value, handleChanges, user, silent) end
 
 		---Flip the current logical state of the widget
 		---@param handleChanges? boolean If `true`, call the specified `t.onChange` handlers | ***Default:*** `true`
@@ -1431,13 +1269,56 @@ function wt.CreateBinary(t)
 		---@param silent? boolean If `false`, invoke a "flipped" event and call registered listeners | ***Default:*** `false`
 		function _:Flip(handleChanges, user, silent) end
 
+		--| Default
+
+		---Get the currently set default value
+		---@return binary_value
+		function _:GetDefault() return false end
+
+		---Set the default value
+		---@param value binary_value_optional ***Default:*** *current value*
+		function _:SetDefault(value) end
+
+		---Set and load the stored data managed by the widget to the currently set default value
+		---@param handleChanges? boolean If `true`, call the specified `t.onChange` handlers | ***Default:*** `true`
+		---@param silent? boolean If `false`, invoke "loaded" and "saved" events and call registered listeners | ***Default:*** `false`
+		function _:Reset(handleChanges, silent) end
+
+		--| Snapshot
+
+		---Set a data snapshot so any changes made to the widget and/or the stored data can be reverted to this value
+		---@param stored? boolean If `true`, use the data from storage to create the snapshot instead of using the current value of the widget | ***Default:*** `false`
+		function _:Snapshot(stored) end
+
+		---Set and load the stored data managed by the widget to the last saved data snapshot
+		---@param handleChanges? boolean If `true`, call the specified `t.onChange` handlers | ***Default:*** `true`
+		---@param silent? boolean If `false`, invoke "loaded" and "saved" events and call registered listeners | ***Default:*** `false`
+		function _:Revert(handleChanges, silent) end
+
+		--[ Storage ]
+
+		---Read the data from storage via the provided or the currently set reader utility then verify and load it to the widget
+		---@param reader? datamanager_reader|false If set, call this function to read the data from storage (and convert, evaluate or modify it as needed), and set it as the default reader, or if `false`, clear the currently set reader to disconnect this widget from reading storage data | ***Default:*** *last used reader*
+		---@param handleChanges? boolean If `true`, call the specified `t.onChange` handlers | ***Default:*** `true`
+		---@param silent? boolean If `false`, invoke a "loaded" event and call registered listeners | ***Default:*** `false`
+		function _:Load(reader, handleChanges, silent) end
+
+		---Save the current value of the widget to storage via the provided or the currently set writer utility
+		---@param writer? datamanager_writer|false If set, call this function to write the data to storage (and convert, evaluate or modify it as needed), and set it as the default writer, or if `false`, clear the currently set writer to disconnect this widget from writing storage data | ***Default:*** *last used writer*
+		---@param silent? boolean If `false`, invoke a "saved" event and call registered listeners | ***Default:*** `false`
+		function _:Save(writer, silent) end
+
+		---Set whether to immediately commit the data to storage whenever it's changed via the widget
+		---@param instantSave boolean? ***Default:*** `true`
+		function _:SetInstantSave(instantSave) end
+
 	return _
 end
 
 --[ Toggle Button]
 
 ---Create a Blizzard checkbox GUI frame instance with enhanced widget functionality
----@param t? checkbox_options Optional parameters
+---@param t? checkbox_parameters Optional parameters
 ---@param ancestor? binary Reference to an already existing binary datamanager instance to turn into a checkbox instead of creating a new instance to mutate (reusing its own already set parameters retaining their current values)
 ---@param lite? liteFlag If `false`, overrule Lite Mode and use full GUI functionality even when `WidgetToolsDB.lite` is `true` | ***Default:*** `true`
 ---@return checkbox|binary # References to the new [CheckButton](https://warcraft.wiki.gg/wiki/UIOBJECT_CheckButton), its holder [Frame](https://warcraft.wiki.gg/wiki/UIOBJECT_Frame), utility functions and more wrapped in a widget table
@@ -1446,63 +1327,29 @@ function wt.CreateCheckbox(t, ancestor, lite)
 	--| Parameters
 
 	---Optional parameters
-	---@class checkbox_options : binary_options, labeledChildFrame, tooltipDescribableWidget, arrangeableFrame, positionableFrame, visibleFrame, eventFrame, tooltipDescribableSettingsWidget
-	---@field name? frameName ***Default:*** `"Radio"`
-	---@field width? nonNegativeNumber ***Default:*** `t.label and 190 or t.height`
-	---@field height? nonNegativeNumber ***Default:*** `26`
+	---@class checkbox_parameters : checkbox_parameters_base
 	---@field font? labelFontOptions List of the [FontObject](https://warcraft.wiki.gg/wiki/UIOBJECT_Font#List_of_Font_Objects) object names to be used for the label | ***Default:*** *normal sized default Blizzard UI fonts*<ul><li>***Note:*** A new font object (or a modified copy of an existing one) can be created via <code><i>WidgetToolbox</i>.CreateFont(...)</code> (even within this table definition).</li></ul>
-	---@field listeners? checkbox_listeners|binary_listeners|datamanager_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
-	---@field events? checkboxEvents
 
-		---@class tooltipDescribableSettingsWidget
-		---@field showDefault? boolean If `true`, show the default value of the widget in its tooltip and display the reset button its the utility menu | ***Default:*** `true`
-		---@field utilityMenu? boolean If `true`, assign a context menu to the settings widget frame to allow for quickly resetting changes or the default value | ***Default:*** `true`
+		---@class checkbox_parameters_base : binary_parameters, labeledChildFrame, tooltipDescribableWidget, arrangeableFrame, positionableFrame, visibleFrame, eventFrame, tooltipDescribableSettingsWidget
+		---@field name? frameName ***Default:*** `"Radio"`
+		---@field width? nonNegativeNumber ***Default:*** `t.label and 190 or t.height`
+		---@field height? nonNegativeNumber ***Default:*** `26`
+		---@field font? labelFontOptions List of the [FontObject](https://warcraft.wiki.gg/wiki/UIOBJECT_Font#List_of_Font_Objects) object names to be used for the label | ***Default:*** *normal sized default Blizzard UI fonts*<ul><li>***Note:*** A new font object (or a modified copy of an existing one) can be created via <code><i>WidgetToolbox</i>.CreateFont(...)</code> (even within this table definition).</li></ul>
+		---@field listeners? datamanager_listeners<checkbox, binary_value> Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
+		---@field events? checkboxEvents
+
+			---@class tooltipDescribableSettingsWidget
+			---@field showDefault? boolean If `true`, show the default value of the widget in its tooltip and display the reset button its the utility menu | ***Default:*** `true`
+			---@field utilityMenu? boolean If `true`, assign a context menu to the settings widget frame to allow for quickly resetting changes or the default value | ***Default:*** `true`
+
+			--- - ***Note:*** Use `t.onEvent` to set [`"OnEvent"`](https://warcraft.wiki.gg/wiki/UIHANDLER_OnEvent) handlers for global events.
+			--- - ***Note:*** Use `t.attributes` to set [`"OnAttributeChanged"`](https://warcraft.wiki.gg/wiki/UIHANDLER_OnEvent) handlers for custom frame attribute change events.
+			---@alias checkboxEvents scriptHandlers_CheckButton
 
 		---@class labelFontOptions
 		---@field normal? string Name of the [FontObject](https://warcraft.wiki.gg/wiki/UIOBJECT_Font#List_of_Font_Objects) to be used when the widget is in its regular state | ***Default:*** `"GameFontHighlight"`
 		---@field highlight? string Name of the [FontObject](https://warcraft.wiki.gg/wiki/UIOBJECT_Font#List_of_Font_Objects) to be used when the widget is in a highlighted state | ***Default:*** `"GameFontNormal"`
 		---@field disabled? string Name of the [FontObject](https://warcraft.wiki.gg/wiki/UIOBJECT_Font#List_of_Font_Objects) to be used when the widget is disabled | ***Default:*** `"GameFontDisable"`
-
-		---@class checkbox_listeners : binary_listeners
-		---@field [1]? table<string, checkbox_listener[]> Table of key, value pairs of unique event identifier tags to register as custom widget events and ordered lists of handler functions to register for call when the event they are assigned to is invoked
-		---@field loaded? binary_listener_loaded[] Ordered list of functions to call when an "loaded" event is invoked after the data of this widget has been loaded from storage
-		---@field saved? binary_listener_saved[] Ordered list of functions to call when an "saved" event is invoked after the data of this widget has been saved to storage
-		---@field changed? checkbox_listener_changed[] Ordered list of functions to call when a "changed" event is invoked after `checkbox:SetState(...)` was called
-		---@field enabled? checkbox_listener_enabled[] Ordered list of functions to call when an "enabled" event is invoked after `checkbox:SetEnabled(...)` was called
-
-			---@class checkbox_listener_loaded : indexedEventHandler
-			---@field handler checkbox_handler_loaded Handler function to register for call
-
-				---@alias checkbox_handler_loaded
-				---| fun(self: checkbox, success: boolean) Called when an "loaded" event is invoked after the data of this widget has been loaded from storage<p>@*param* `self` checkbox ― Reference to the widget table</p><p>@*param* `success` boolean ― `true` if data was returned by `t.data.read()` and it was loaded to the widget</p>
-
-			---@class checkbox_listener_saved : indexedEventHandler
-			---@field handler checkbox_handler_saved Handler function to register for call
-
-				---@alias checkbox_handler_saved
-				---| fun(self: checkbox, success: boolean) Called when an "saved" event is invoked after the data of this widget has been saved to storage<p>@*param* `self` checkbox ― Reference to the widget table</p><p>@*param* `success` boolean ― `true` if data was committed successfully via `t.data.write(...)`</p>
-
-			---@class checkbox_listener_changed : indexedEventHandler
-			---@field handler checkbox_handler_changed Handler function to register for call
-
-				---@alias checkbox_handler_changed
-				---| fun(self: checkbox, state: boolean, user: boolean) Called when a "changed" event is invoked after `checkbox:SetState(...)` was called<p>@*param* `self` checkbox ― Reference to the checkbox widget</p><p>@*param* `state` boolean ― `true` if the widget is enabled</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
-
-			---@class checkbox_listener_enabled : indexedEventHandler
-			---@field handler checkbox_handler_enabled Handler function to register for call
-
-				---@alias checkbox_handler_enabled
-			---| fun(self: checkbox, state: boolean, user: boolean) Called when an "enabled" event is invoked after `checkbox:SetEnabled(...)` was called<p>@*param* `self` checkbox ― Reference to the widget table</p><p>@*param* `state` boolean ― `true` if the widget is enabled</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
-
-			---@class checkbox_listener : indexedEventHandler
-			---@field handler checkbox_handler Handler function to register for call
-
-				---@alias checkbox_handler
-				---| fun(self: checkbox, ...: any) Called when a custom event is invoked<p>@*param* `self` checkbox ― Reference to the widget table</p><p>@*param* `...` any — Any leftover arguments</p>
-
-		--- - ***Note:*** Use `t.onEvent` to set [`"OnEvent"`](https://warcraft.wiki.gg/wiki/UIHANDLER_OnEvent) handlers for global events.
-		--- - ***Note:*** Use `t.attributes` to set [`"OnAttributeChanged"`](https://warcraft.wiki.gg/wiki/UIHANDLER_OnEvent) handlers for custom frame attribute change events.
-		---@alias checkboxEvents scriptHandlers_CheckButton
 
 	--| Returns
 
@@ -1555,7 +1402,7 @@ function wt.CreateCheckbox(t, ancestor, lite)
 end
 
 ---Create a classic Blizzard checkbox GUI frame instance with enhanced widget functionality
----@param t? classicCheckbox_options Optional parameters
+---@param t? classicCheckbox_parameters Optional parameters
 ---@param ancestor? binary Reference to an already existing binary datamanager instance to turn into a classic checkbox instead of creating a new instance to mutate (reusing its own already set parameters retaining their current values)
 ---@param lite? liteFlag If `false`, overrule Lite Mode and use full GUI functionality even when `WidgetToolsDB.lite` is `true` | ***Default:*** `true`
 ---@return classicCheckbox|binary # References to the new [CheckButton](https://warcraft.wiki.gg/wiki/UIOBJECT_CheckButton), its holder [Frame](https://warcraft.wiki.gg/wiki/UIOBJECT_Frame), utility functions and more wrapped in a widget table
@@ -1564,46 +1411,8 @@ function wt.CreateClassicCheckbox(t, ancestor, lite)
 	--| Parameters
 
 	---Optional parameters
-	---@class classicCheckbox_options : checkbox_options
-	---@field listeners? classicCheckbox_listeners|binary_listeners|datamanager_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
-	---@field font nil
-
-		---@class classicCheckbox_listeners : binary_listeners
-		---@field [1]? table<string, classicCheckbox_listener[]> Table of key, value pairs of unique event identifier tags to register as custom widget events and ordered lists of handler functions to register for call when the event they are assigned to is invoked
-		---@field loaded? classicCheckbox_listener_loaded[] Ordered list of functions to call when an "loaded" event is invoked after the data of this widget has been loaded from storage
-		---@field saved? classicCheckbox_listener_saved[] Ordered list of functions to call when an "saved" event is invoked after the data of this widget has been saved to storage
-		---@field changed? classicCheckbox_listener_changed[] Ordered list of functions to call when a "changed" event is invoked after `classicCheckbox:SetState(...)` was called
-		---@field enabled? classicCheckbox_listener_enabled[] Ordered list of functions to call when an "enabled" event is invoked after `classicCheckbox:SetEnabled(...)` was called
-
-			---@class classicCheckbox_listener_loaded : indexedEventHandler
-			---@field handler classicCheckbox_handler_loaded Handler function to register for call
-
-				---@alias classicCheckbox_handler_loaded
-				---| fun(self: classicCheckbox, success: boolean) Called when an "loaded" event is invoked after the data of this widget has been loaded from storage<p>@*param* `self` classicCheckbox ― Reference to the widget table</p><p>@*param* `success` boolean ― `true` if data was returned by `t.data.read()` and it was loaded to the widget</p>
-
-			---@class classicCheckbox_listener_saved : indexedEventHandler
-			---@field handler classicCheckbox_handler_saved Handler function to register for call
-
-				---@alias classicCheckbox_handler_saved
-				---| fun(self: classicCheckbox, success: boolean) Called when an "saved" event is invoked after the data of this widget has been saved to storage<p>@*param* `self` classicCheckbox ― Reference to the widget table</p><p>@*param* `success` boolean ― `true` if data was committed successfully via `t.data.write(...)`</p>
-
-			---@class classicCheckbox_listener_changed : indexedEventHandler
-			---@field handler classicCheckbox_handler_changed Handler function to register for call
-
-				---@alias classicCheckbox_handler_changed
-				---| fun(self: classicCheckbox, state: boolean, user: boolean) Called when a "changed" event is invoked after `classicCheckbox:SetState(...)` was called<p>@*param* `self` classicCheckbox ― Reference to the classicCheckbox widget</p><p>@*param* `state` boolean ― `true` if the widget is enabled</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
-
-			---@class classicCheckbox_listener_enabled : indexedEventHandler
-			---@field handler classicCheckbox_handler_enabled Handler function to register for call
-
-				---@alias classicCheckbox_handler_enabled
-			---| fun(self: classicCheckbox, state: boolean, user: boolean) Called when an "enabled" event is invoked after `classicCheckbox:SetEnabled(...)` was called<p>@*param* `self` classicCheckbox ― Reference to the widget table</p><p>@*param* `state` boolean ― `true` if the widget is enabled</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
-
-			---@class classicCheckbox_listener : indexedEventHandler
-			---@field handler classicCheckbox_handler Handler function to register for call
-
-				---@alias classicCheckbox_handler
-				---| fun(self: classicCheckbox, ...: any) Called when a custom event is invoked<p>@*param* `self` classicCheckbox ― Reference to the widget table</p><p>@*param* `...` any — Any leftover arguments</p>
+	---@class classicCheckbox_parameters : checkbox_parameters_base
+	---@field listeners? datamanager_listeners<classicCheckbox, binary_value> Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 
 	--| Returns
 
@@ -1622,10 +1431,6 @@ function wt.CreateClassicCheckbox(t, ancestor, lite)
 			---@alias typename_classicCheckbox "ClassicCheckbox"
 
 		--[ Events ]
-
-		---@class classicCheckbox_addListener : binary_addListener
-		---@field [string] fun(handler: classicCheckbox_handler, callIndex?: integer) Register a listener for a custom widget event
-		local addListener = {}
 
 			---Register a listener for a "loaded" widget event
 			---@param handler classicCheckbox_handler_loaded Handler function to call on trigger
@@ -1651,7 +1456,7 @@ function wt.CreateClassicCheckbox(t, ancestor, lite)
 end
 
 ---Create a classic Blizzard radio button GUI frame instance with enhanced widget functionality
----@param t? radiobutton_options Optional parameters
+---@param t? radiobutton_parameters Optional parameters
 ---@param ancestor? binary Reference to an already existing binary datamanager instance to turn into a radio button instead of creating a new instance to mutate (reusing its own already set parameters retaining their current values)
 ---@param lite? liteFlag If `false`, overrule Lite Mode and use full GUI functionality even when `WidgetToolsDB.lite` is `true` | ***Default:*** `true`
 ---@return radiobutton|binary # References to the new [CheckButton](https://warcraft.wiki.gg/wiki/UIOBJECT_CheckButton), its holder [Frame](https://warcraft.wiki.gg/wiki/UIOBJECT_Frame), utility functions and more wrapped in a widget table
@@ -1660,53 +1465,16 @@ function wt.CreateRadiobutton(t, ancestor, lite)
 	--| Parameters
 
 	---Optional parameters
-	---@class radiobutton_options : checkbox_options
+	---@class radiobutton_parameters : checkbox_parameters
 	---@field width? nonNegativeNumber ***Default:***  `t.label and 180 or t.height`
 	---@field height? nonNegativeNumber ***Default:*** `18`
 	---@field clearable? boolean Whether this radio button should be clearable by right clicking on it or not | ***Default:*** `false`<ul><li>***Note:*** The radio button will be registered for `"RightButtonUp"` triggers to call "[OnClick](https://warcraft.wiki.gg/wiki/UIHANDLER_OnClick)" events with `button = "RightButton"`.</li></ul>
-	---@field listeners? radiobutton_listeners|binary_listeners|datamanager_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
+	---@field listeners? datamanager_listeners<radiobutton, binary_value> Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 	---@field events? radioButtonEvents
 
-		---@class labelFontOptions_small
+		---@class labelFontOptions_small --REMOVE if not it won't end up getting used
 		---@field normal? string Name of the [FontObject](https://warcraft.wiki.gg/wiki/UIOBJECT_Font#List_of_Font_Objects) to be used when the widget is in its regular state | ***Default:*** `"GameFontHighlightSmall"`
 		---@field disabled? string Name of the [FontObject](https://warcraft.wiki.gg/wiki/UIOBJECT_Font#List_of_Font_Objects) to be used when the widget is disabled | ***Default:*** `"GameFontDisableSmall"`
-
-		---@class radiobutton_listeners : binary_listeners
-		---@field [1]? table<string, radiobutton_listener[]> Table of key, value pairs of unique event identifier tags to register as custom widget events and ordered lists of handler functions to register for call when the event they are assigned to is invoked
-		---@field loaded? radiobutton_listener_loaded[] Ordered list of functions to call when an "loaded" event is invoked after the data of this widget has been loaded from storage
-		---@field saved? radiobutton_listener_saved[] Ordered list of functions to call when an "saved" event is invoked after the data of this widget has been saved to storage
-		---@field changed? radiobutton_listener_changed[] Ordered list of functions to call when a "changed" event is invoked after `radiobutton:SetState(...)` was called
-		---@field enabled? radiobutton_listener_enabled[] Ordered list of functions to call when an "enabled" event is invoked after `radiobutton:SetEnabled(...)` was called
-
-			---@class radiobutton_listener_loaded : indexedEventHandler
-			---@field handler radiobutton_handler_loaded Handler function to register for call
-
-				---@alias radiobutton_handler_loaded
-				---| fun(self: radiobutton, success: boolean) Called when an "loaded" event is invoked after the data of this widget has been loaded from storage<p>@*param* `self` radiobutton ― Reference to the widget table</p><p>@*param* `success` boolean ― `true` if data was returned by `t.data.read()` and it was loaded to the widget</p>
-
-			---@class radiobutton_listener_saved : indexedEventHandler
-			---@field handler radiobutton_handler_saved Handler function to register for call
-
-				---@alias radiobutton_handler_saved
-				---| fun(self: radiobutton, success: boolean) Called when an "saved" event is invoked after the data of this widget has been saved to storage<p>@*param* `self` radiobutton ― Reference to the widget table</p><p>@*param* `success` boolean ― `true` if data was committed successfully via `t.data.write(...)`</p>
-
-			---@class radiobutton_listener_changed : indexedEventHandler
-			---@field handler radiobutton_handler_changed Handler function to register for call
-
-				---@alias radiobutton_handler_changed
-				---| fun(self: radiobutton, state: boolean, user: boolean) Called when a "changed" event is invoked after `radiobutton:SetState(...)` was called<p>@*param* `self` radiobutton ― Reference to the radiobutton widget</p><p>@*param* `state` boolean ― `true` if the widget is enabled</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
-
-			---@class radiobutton_listener_enabled : indexedEventHandler
-			---@field handler radiobutton_handler_enabled Handler function to register for call
-
-				---@alias radiobutton_handler_enabled
-			---| fun(self: radiobutton, state: boolean, user: boolean) Called when an "enabled" event is invoked after `radiobutton:SetEnabled(...)` was called<p>@*param* `self` radiobutton ― Reference to the widget table</p><p>@*param* `state` boolean ― `true` if the widget is enabled</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
-
-			---@class radiobutton_listener : indexedEventHandler
-			---@field handler radiobutton_handler Handler function to register for call
-
-				---@alias radiobutton_handler
-				---| fun(self: radiobutton, ...: any) Called when a custom event is invoked<p>@*param* `self` radiobutton ― Reference to the widget table</p><p>@*param* `...` any — Any leftover arguments</p>
 
 		--- - ***Note:*** Use `t.onEvent` to set [`"OnEvent"`](https://warcraft.wiki.gg/wiki/UIHANDLER_OnEvent) handlers for global events.
 		--- - ***Note:*** Use `t.attributes` to set [`"OnAttributeChanged"`](https://warcraft.wiki.gg/wiki/UIHANDLER_OnEvent) handlers for custom frame attribute change events.
@@ -1761,7 +1529,7 @@ end
 --[[ SELECTION ]]
 
 ---Create a non-GUI selection datamanager widget instance (managing a set of binary datamanager child widgets) with integer (selection index) data management logic
----@param t? selectionmanager_options Optional parameters
+---@param t? selectionmanager_parameters Optional parameters
 ---@return selectionmanager selectionmanager Reference to the new selectionmanager widget, utility functions and more wrapped in a widget table
 function wt.CreateSelectionmanager(t)
 
@@ -1780,78 +1548,30 @@ function wt.CreateSelectionmanager(t)
 
 	--| Parameters
 
-		---Utility called to read the data from storage (and convert, evaluate or modify it as needed)
-		---***
-		---@return integer|nil selected ***Default:*** *current value*
-		local function reader() end ---@cast reader +?
-
-		---Utility called to write the data to storage (and convert, evaluate or modify it as needed)
-		---***
-		---@param data? integer ***Default:*** *current value*
-		local function writer(data) end ---@cast writer +?
-
 	---Optional parameters
-	---@class selectionmanager_options : list_options, datamanager_options, selectionmanager_options_base
-	---@field items? string[]|integer List of names of all selectable options, or their count for sets of unnamed items | ***Default:*** `0`
-	---@field listeners? selectionmanager_listeners|list_listeners|datamanager_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
-	---@field getData? fun(): selected: integer|nil Utility called to read the data from storage (and convert, evaluate or modify it as needed)<p>@*return* `selected` integer|nil | ***Default:*** `nil` *(no selection)*</p>
-	---@field saveData? fun() Utility called to write the data to storage (and convert, evaluate or modify it as needed)<p>@*param* `selected`? integer</p>
-	---@field value? integer The index of the item to be set as selected during initialization | ***Default:*** `t.data.read()` or `t.default` if invalid or 1 if `t.clearable` is `false`
-	---@field default? integer Default value of the widget | ***Default:*** `1 or nil` *(no selection)* if `t.clearable` is `true`
+	---@class selectionmanager_parameters : list_parameters, datamanager_parameters, selectionmanager_parameters_base
+	---@field items? string[]|integer List of names of all selectable options, or their count for sets of unnamed items | ***Default:*** `0` *(no items)*
+	---@field value? selectionmanager_value The index of the item to be set as selected during initialization | ***Default:*** `t.data.reader()` or `t.default` if invalid or `1` if `t.clearable` is `false`
+	---@field default? selectionmanager_value_default Default value of the widget | ***Default:*** `nil` *(no selection)* if `t.clearable` is `true` or `1` if not
+	---@field reader? selectionmanager_reader
+	---@field writer? selectionmanager_writer
+	---@field listeners? selectionmanager_listeners<selectionmanager, selectionmanager_value> Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 
-		---@class selectionmanager_options_base
+		---@class selectionmanager_parameters_base
 		---@field clearable? boolean If `true`, the value of the selection should be clearable and allowed to be set to nil | ***Default:*** `false`
 
-		---@class selectionmanager_listeners : datamanager_listeners
-		---@field [1]? table<string, selectionmanager_listener[]> Table of key, value pairs of unique event identifier tags to register as custom widget events and ordered lists of handler functions to register for call when the event they are assigned to is invoked
-		---@field enabled? selectionmanager_listener_enabled[] Ordered list of functions to call when an "enabled" event is invoked after `selectionmanager:SetEnabled(...)` was called
-		---@field loaded? selectionmanager_listener_loaded[] Ordered list of functions to call when an "loaded" event is invoked after the data of this widget has been loaded from storage
-		---@field saved? selectionmanager_listener_saved[] Ordered list of functions to call when an "saved" event is invoked after the data of this widget has been saved to storage
-		---@field changed? selectionmanager_listener_changed[] Ordered list of functions to call when an "changed" event is invoked after `selectionmanager:SetSelected(...)` was called or an option was clicked or cleared
-		---@field updated? selectionmanager_listener_updated[] Ordered list of functions to call when an "updated" event is invoked after `selectionmanager:UpdateItems(...)` was called
-		---@field added? selectionmanager_listener_added[] Ordered list of functions to call when an "added" event is invoked when a new binary item is added to the selectionmanager via `selectionmanager:UpdateItems(...)`
+		---@alias selectionmanager_value integer|nil
 
-			---@class selectionmanager_listener_loaded : indexedEventHandler
-			---@field handler selectionmanager_handler_loaded Handler function to register for call
+		---`nil` *(no selection)* if `t.clearable` is `true` or `1` if not
+		---@alias selectionmanager_value_default selectionmanager_value?
 
-				---@alias selectionmanager_handler_loaded
-				---| fun(self: selectionmanager, success: boolean) Called when an "loaded" event is invoked after the data of this widget has been loaded from storage<p>@*param* `self` selectionmanager ― Reference to the selectionmanager widget</p><p>@*param* `success` boolean ― `true` if data was returned by `t.data.read()` and it was loaded to the widget</p>
+		---Utility called to read the data from storage (and convert, evaluate or modify it as needed)<p>@*return* `data` — ***Default:*** `nil` *(no selection)* if `t.clearable` is `true` or `1` if not</p>
+		---@alias selectionmanager_reader fun(): data: selectionmanager_value_default
 
-			---@class selectionmanager_listener_saved : indexedEventHandler
-			---@field handler selectonmanager_handler_saved Handler function to register for call
+		---Utility called to write the data to storage (and convert, evaluate or modify it as needed)<p>@*param* `data` — ***Default:*** `nil` *(no selection)* if `t.clearable` is `true` or `1` if not</p>
+		---@alias selectionmanager_writer fun(data: selectionmanager_value_default)
 
-				---@alias selectonmanager_handler_saved
-				---| fun(self: selectionmanager, success: boolean) Called when an "saved" event is invoked after the data of this widget has been saved to storage<p>@*param* `self` selectionmanager ― Reference to the selectionmanager widget</p><p>@*param* `success` boolean ― `true` if data was committed successfully via `t.data.write(...)`</p>
-
-			---@class selectionmanager_listener_changed : indexedEventHandler
-			---@field handler selectonmanager_handler_changed Handler function to register for call
-
-				---@alias selectonmanager_handler_changed
-				---| fun(self: selectionmanager, selected?: integer, user: boolean) Called when an "changed" event is invoked after `selectionmanager:SetSelected(...)` was called or an option was clicked or cleared<p>@*param* `self` selectionmanager ― Reference to the selectionmanager widget</p><p>@*param* `selected` integer ― The index of the currently selected item</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
-
-			---@class selectionmanager_listener_updated : indexedEventHandler
-			---@field handler selectonmanager_handler_updated Handler function to register for call
-
-				---@alias selectonmanager_handler_updated
-				---| fun(self: selectionmanager) Called when an "updated" event is invoked after `selectionmanager:UpdateItems(...)` was called<p>@*param* `self` selectionmanager ― Reference to the selectionmanager widget</p>
-
-			---@class selectionmanager_listener_added : indexedEventHandler
-			---@field handler selectonmanager_handler_updated Handler function to register for call
-
-				---@alias selectonmanager_handler_added
-				---| fun(self: selectionmanager, binary: binary|selectionBinary) Called when a new binary item is added to the selectionmanager via `selectionmanager:UpdateItems(...)`<p>@*param* `self` selectionmanager ― Reference to the selectionmanager widget</p><p>@*param* `binary` binary|selectionBinary ― Reference to the binary widget added to the selectionmanager</p>
-
-			---@class selectionmanager_listener_enabled : indexedEventHandler
-			---@field handler selectonmanager_handler_enabled Handler function to register for call
-
-				---@alias selectonmanager_handler_enabled
-				---| fun(self: selectionmanager, state: boolean, user: boolean) Called when an "enabled" event is invoked after `selectionmanager:SetEnabled(...)` was called<p>@*param* `self` selectionmanager ― Reference to the selectionmanager widget</p><p>@*param* `state` boolean ― `true` if the widget is enabled</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
-
-			---@class selectionmanager_listener : indexedEventHandler
-			---@field handler selectonmanager_handler Handler function to register for call
-
-				---@alias selectonmanager_handler
-				---| fun(self: selectionmanager, ...: any) Called when a custom event is invoked<p>@*param* `self` selectionmanager ― Reference to the widget table</p><p>@*param* `...` any — Any leftover arguments</p>
+		---@class selectionmanager_listeners<T, V> : datamanager_listeners<T, V>, list_listeners<T>
 
 	--| Returns
 
@@ -1867,14 +1587,6 @@ function wt.CreateSelectionmanager(t)
 			---@alias typename_selectionmanager "Selectionmanager"
 
 		--[ Events ]
-
-		---@class selectionmanager_invoke : datamanager_invoke
-		---@field updated function Invoke a "updated" event to notify registered listeners and call handlers
-		---@field added fun(binary: binary|selectionBinary) Invoke an "added" event to notify registered listeners and call handlers
-
-		---@class selectionmanager_addListener : datamanager_addListener
-		---@field [string] fun(handler: selectonmanager_handler, callIndex?: integer) Register a listener for a custom widget event
-		local addListener = {}
 
 			---Register a listener for a "loaded" widget event
 			---@param handler selectionmanager_handler_loaded Handler function to call on trigger
@@ -1962,7 +1674,7 @@ function wt.CreateSelectionmanager(t)
 end
 
 ---Create a non-GUI anchor selection datamanager widget instance (managing a set of binary datamanager child widgets) with anchor point data management logic
----@param t? anchorSelector_options Optional parameters
+---@param t? anchorSelector_parameters Optional parameters
 ---@return anchorSelectionmanager selectionmanager Reference to the new selectionmanager widget, utility functions and more wrapped in a widget table
 function wt.CreateAnchorSelectionmanager(t)
 
@@ -1979,11 +1691,11 @@ function wt.CreateAnchorSelectionmanager(t)
 		local function writer(data) end ---@cast writer +?
 
 	---Optional parameters
-	---@class anchorSelector_options : datamanager_options, selectionmanager_options_base
+	---@class anchorSelector_parameters : datamanager_parameters, selectionmanager_parameters_base
 	---@field listeners? anchorSelector_listeners|datamanager_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 	---@field getData? fun(): value: integer|anchorSelectorValueTypes|nil Utility called to read the data from storage (and convert, evaluate or modify it as needed)<p>@*return* `value` integer|AnchorPoint|JustifyH|JustifyV|FrameStrata|nil — The index or the value of the item to be set as selected ***Default:*** `nil` *(no selection)*</p>
 	---@field saveData? fun(value?: anchorSelectorValueTypes) Utility called to write the data to storage (and convert, evaluate or modify it as needed)<p>@*param* `value`? AnchorPoint|JustifyH|JustifyV|FrameStrata</p>
-	---@field value? integer|anchorSelectorValueTypes The item to be set as selected during initialization | ***Default:*** `t.data.read()` or `t.default` if invalid or *option 1* if `t.clearable` is `false`
+	---@field value? integer|anchorSelectorValueTypes The item to be set as selected during initialization | ***Default:*** `t.data.reader()` or `t.default` if invalid or *option 1* if `t.clearable` is `false`
 	---@field default? integer|anchorSelectorValueTypes Default value of the widget | ***Default:*** *option 1* or nil *(no selection)* if `t.clearable` is `true`
 	t = { reader = reader, writer = writer, }
 
@@ -2004,7 +1716,7 @@ function wt.CreateAnchorSelectionmanager(t)
 			---@field handler anchorSelector_handler_loaded Handler function to register for call
 
 				---@alias anchorSelector_handler_loaded
-				---| fun(self: anchorSelectionmanager, success: boolean) Called when an "loaded" event is invoked after the data of this widget has been loaded from storage<p>@*param* `self` anchorSelector ― Reference to the selectionmanager widget</p><p>@*param* `success` boolean ― `true` if data was returned by `t.data.read()` and it was loaded to the widget</p>
+				---| fun(self: anchorSelectionmanager, success: boolean) Called when an "loaded" event is invoked after the data of this widget has been loaded from storage<p>@*param* `self` anchorSelector ― Reference to the selectionmanager widget</p><p>@*param* `success` boolean ― `true` if data was returned by `t.data.reader()` and it was loaded to the widget</p>
 
 			---@class anchorSelector_listener_saved : indexedEventHandler
 			---@field handler anchorSelector_handler_saved Handler function to register for call
@@ -2111,7 +1823,7 @@ function wt.CreateAnchorSelectionmanager(t)
 end
 
 ---Create a non-GUI verticality selection datamanager widget instance (managing a set of binary datamanager child widgets) with vertical text justification data management logic
----@param t? verticalitySelector_options Optional parameters
+---@param t? verticalitySelector_parameters Optional parameters
 ---@return verticalitySelectionmanager selectionmanager Reference to the new selectionmanager widget, utility functions and more wrapped in a widget table
 function wt.CreateVerticalitySelectionmanager(t)
 
@@ -2128,11 +1840,11 @@ function wt.CreateVerticalitySelectionmanager(t)
 		local function writer(data) end ---@cast writer +?
 
 	---Optional parameters
-	---@class verticalitySelector_options : datamanager_options, selectionmanager_options_base
+	---@class verticalitySelector_parameters : datamanager_parameters, selectionmanager_parameters_base
 	---@field listeners? verticalitySelector_listeners|datamanager_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 	---@field getData? fun(): value: integer|verticalitySelectorValueTypes|nil Utility called to read the data from storage (and convert, evaluate or modify it as needed)<p>@*return* `value` integer|AnchorPoint|JustifyH|JustifyV|FrameStrata|nil — The index or the value of the item to be set as selected ***Default:*** `nil` *(no selection)*</p>
 	---@field saveData? fun(value?: verticalitySelectorValueTypes) Utility called to write the data to storage (and convert, evaluate or modify it as needed)<p>@*param* `value`? AnchorPoint|JustifyH|JustifyV|FrameStrata</p>
-	---@field value? integer|verticalitySelectorValueTypes The item to be set as selected during initialization | ***Default:*** `t.data.read()` or `t.default` if invalid or *option 1* if `t.clearable` is `false`
+	---@field value? integer|verticalitySelectorValueTypes The item to be set as selected during initialization | ***Default:*** `t.data.reader()` or `t.default` if invalid or *option 1* if `t.clearable` is `false`
 	---@field default? integer|verticalitySelectorValueTypes Default value of the widget | ***Default:*** *option 1* or nil *(no selection)* if `t.clearable` is `true`
 	t = { reader = reader, writer = writer, }
 
@@ -2153,7 +1865,7 @@ function wt.CreateVerticalitySelectionmanager(t)
 			---@field handler verticalitySelector_handler_loaded Handler function to register for call
 
 				---@alias verticalitySelector_handler_loaded
-				---| fun(self: verticalitySelectionmanager, success: boolean) Called when an "loaded" event is invoked after the data of this widget has been loaded from storage<p>@*param* `self` verticalitySelector ― Reference to the selectionmanager widget</p><p>@*param* `success` boolean ― `true` if data was returned by `t.data.read()` and it was loaded to the widget</p>
+				---| fun(self: verticalitySelectionmanager, success: boolean) Called when an "loaded" event is invoked after the data of this widget has been loaded from storage<p>@*param* `self` verticalitySelector ― Reference to the selectionmanager widget</p><p>@*param* `success` boolean ― `true` if data was returned by `t.data.reader()` and it was loaded to the widget</p>
 
 			---@class verticalitySelector_listener_saved : indexedEventHandler
 			---@field handler verticalitySelector_handler_saved Handler function to register for call
@@ -2261,7 +1973,7 @@ function wt.CreateVerticalitySelectionmanager(t)
 end
 
 ---Create a non-GUI horizontality selection datamanager widget instance (managing a set of binary datamanager child widgets) with horizontal text justification data management logic
----@param t? horizontalitySelector_options Optional parameters
+---@param t? horizontalitySelector_parameters Optional parameters
 ---@return horizontalitySelectionmanager selectionmanager Reference to the new selectionmanager widget, utility functions and more wrapped in a widget table
 function wt.CreateHorizontalitySelectionmanager(t)
 
@@ -2278,11 +1990,11 @@ function wt.CreateHorizontalitySelectionmanager(t)
 		local function writer(data) end ---@cast writer +?
 
 	---Optional parameters
-	---@class horizontalitySelector_options : datamanager_options, selectionmanager_options_base
+	---@class horizontalitySelector_parameters : datamanager_parameters, selectionmanager_parameters_base
 	---@field listeners? horizontalitySelector_listeners|datamanager_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 	---@field getData? fun(): value: integer|horizontalitySelectorValueTypes|nil Utility called to read the data from storage (and convert, evaluate or modify it as needed)<p>@*return* `value` integer|AnchorPoint|JustifyH|JustifyV|FrameStrata|nil — The index or the value of the item to be set as selected ***Default:*** `nil` *(no selection)*</p>
 	---@field saveData? fun(value?: horizontalitySelectorValueTypes) Utility called to write the data to storage (and convert, evaluate or modify it as needed)<p>@*param* `value`? AnchorPoint|JustifyH|JustifyV|FrameStrata</p>
-	---@field value? integer|horizontalitySelectorValueTypes The item to be set as selected during initialization | ***Default:*** `t.data.read()` or `t.default` if invalid or *option 1* if `t.clearable` is `false`
+	---@field value? integer|horizontalitySelectorValueTypes The item to be set as selected during initialization | ***Default:*** `t.data.reader()` or `t.default` if invalid or *option 1* if `t.clearable` is `false`
 	---@field default? integer|horizontalitySelectorValueTypes Default value of the widget | ***Default:*** *option 1* or nil *(no selection)* if `t.clearable` is `true`
 	t = { reader = reader, writer = writer, }
 
@@ -2303,7 +2015,7 @@ function wt.CreateHorizontalitySelectionmanager(t)
 			---@field handler horizontalitySelector_handler_loaded Handler function to register for call
 
 				---@alias horizontalitySelector_handler_loaded
-				---| fun(self: horizontalitySelectionmanager, success: boolean) Called when an "loaded" event is invoked after the data of this widget has been loaded from storage<p>@*param* `self` horizontalitySelector ― Reference to the selectionmanager widget</p><p>@*param* `success` boolean ― `true` if data was returned by `t.data.read()` and it was loaded to the widget</p>
+				---| fun(self: horizontalitySelectionmanager, success: boolean) Called when an "loaded" event is invoked after the data of this widget has been loaded from storage<p>@*param* `self` horizontalitySelector ― Reference to the selectionmanager widget</p><p>@*param* `success` boolean ― `true` if data was returned by `t.data.reader()` and it was loaded to the widget</p>
 
 			---@class horizontalitySelector_listener_saved : indexedEventHandler
 			---@field handler horizontalitySelector_handler_saved Handler function to register for call
@@ -2411,7 +2123,7 @@ function wt.CreateHorizontalitySelectionmanager(t)
 end
 
 ---Create a non-GUI strata selection datamanager widget instance (managing a set of binary datamanager child widgets) with frame strata data management logic
----@param t? strataSelector_options Optional parameters
+---@param t? strataSelector_parameters Optional parameters
 ---@return strataSelectionmanager selectionmanager Reference to the new selectionmanager widget, utility functions and more wrapped in a widget table
 function wt.CreateStrataSelectionmanager(t)
 
@@ -2428,11 +2140,11 @@ function wt.CreateStrataSelectionmanager(t)
 		local function writer(data) end ---@cast writer +?
 
 	---Optional parameters
-	---@class strataSelector_options : datamanager_options, selectionmanager_options_base
+	---@class strataSelector_parameters : datamanager_parameters, selectionmanager_parameters_base
 	---@field listeners? strataSelector_listeners|datamanager_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 	---@field getData? fun(): value: integer|strataSelectorValueTypes|nil Utility called to read the data from storage (and convert, evaluate or modify it as needed)<p>@*return* `value` integer|AnchorPoint|JustifyH|JustifyV|FrameStrata|nil — The index or the value of the item to be set as selected ***Default:*** `nil` *(no selection)*</p>
 	---@field saveData? fun(value?: strataSelectorValueTypes) Utility called to write the data to storage (and convert, evaluate or modify it as needed)<p>@*param* `value`? AnchorPoint|JustifyH|JustifyV|FrameStrata</p>
-	---@field value? integer|strataSelectorValueTypes The item to be set as selected during initialization | ***Default:*** `t.data.read()` or `t.default` if invalid or *option 1* if `t.clearable` is `false`
+	---@field value? integer|strataSelectorValueTypes The item to be set as selected during initialization | ***Default:*** `t.data.reader()` or `t.default` if invalid or *option 1* if `t.clearable` is `false`
 	---@field default? integer|strataSelectorValueTypes Default value of the widget | ***Default:*** *option 1* or nil *(no selection)* if `t.clearable` is `true`
 	t = { reader = reader, writer = writer, }
 
@@ -2453,7 +2165,7 @@ function wt.CreateStrataSelectionmanager(t)
 			---@field handler strataSelector_handler_loaded Handler function to register for call
 
 				---@alias strataSelector_handler_loaded
-				---| fun(self: strataSelectionmanager, success: boolean) Called when an "loaded" event is invoked after the data of this widget has been loaded from storage<p>@*param* `self` strataSelector ― Reference to the selectionmanager widget</p><p>@*param* `success` boolean ― `true` if data was returned by `t.data.read()` and it was loaded to the widget</p>
+				---| fun(self: strataSelectionmanager, success: boolean) Called when an "loaded" event is invoked after the data of this widget has been loaded from storage<p>@*param* `self` strataSelector ― Reference to the selectionmanager widget</p><p>@*param* `success` boolean ― `true` if data was returned by `t.data.reader()` and it was loaded to the widget</p>
 
 			---@class strataSelector_listener_saved : indexedEventHandler
 			---@field handler strataSelector_handler_saved Handler function to register for call
@@ -2561,7 +2273,7 @@ function wt.CreateStrataSelectionmanager(t)
 end
 
 ---Create a non-GUI font selection datamanager widget instance (managing a set of binary datamanager child widgets) with font path data management logic
----@param t? fontSelector_options Optional parameters
+---@param t? fontSelector_parameters Optional parameters
 ---@return fontSelectionmanager selectionmanager Reference to the new selectionmanager widget, utility functions and more wrapped in a widget table
 function wt.CreateFontSelectionmanager(t)
 
@@ -2578,11 +2290,11 @@ function wt.CreateFontSelectionmanager(t)
 		local function writer(data) end ---@cast writer +?
 
 	---Optional parameters
-	---@class fontSelector_options : datamanager_options, selectionmanager_options_base
+	---@class fontSelector_parameters : datamanager_parameters, selectionmanager_parameters_base
 	---@field listeners? fontSelector_listeners|datamanager_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 	---@field getData? fun(): value: integer|fontSelectorValueTypes|nil Utility called to read the data from storage (and convert, evaluate or modify it as needed)<p>@*return* `value` integer|AnchorPoint|JustifyH|JustifyV|FrameStrata|nil — The index or the value of the item to be set as selected ***Default:*** `nil` *(no selection)*</p>
 	---@field saveData? fun(value?: fontSelectorValueTypes) Utility called to write the data to storage (and convert, evaluate or modify it as needed)<p>@*param* `value`? AnchorPoint|JustifyH|JustifyV|FrameStrata</p>
-	---@field value? integer|fontSelectorValueTypes The item to be set as selected during initialization | ***Default:*** `t.data.read()` or `t.default` if invalid or *option 1* if `t.clearable` is `false`
+	---@field value? integer|fontSelectorValueTypes The item to be set as selected during initialization | ***Default:*** `t.data.reader()` or `t.default` if invalid or *option 1* if `t.clearable` is `false`
 	---@field default? integer|fontSelectorValueTypes Default value of the widget | ***Default:*** *option 1* or nil *(no selection)* if `t.clearable` is `true`
 	t = { reader = reader, writer = writer, }
 
@@ -2603,7 +2315,7 @@ function wt.CreateFontSelectionmanager(t)
 			---@field handler fontSelector_handler_loaded Handler function to register for call
 
 				---@alias fontSelector_handler_loaded
-				---| fun(self: fontSelectionmanager, success: boolean) Called when an "loaded" event is invoked after the data of this widget has been loaded from storage<p>@*param* `self` fontSelector ― Reference to the selectionmanager widget</p><p>@*param* `success` boolean ― `true` if data was returned by `t.data.read()` and it was loaded to the widget</p>
+				---| fun(self: fontSelectionmanager, success: boolean) Called when an "loaded" event is invoked after the data of this widget has been loaded from storage<p>@*param* `self` fontSelector ― Reference to the selectionmanager widget</p><p>@*param* `success` boolean ― `true` if data was returned by `t.data.reader()` and it was loaded to the widget</p>
 
 			---@class fontSelector_listener_saved : indexedEventHandler
 			---@field handler fontSelector_handler_saved Handler function to register for call
@@ -2713,7 +2425,7 @@ end
 --[ Selector ]
 
 ---Create a radio button selector GUI frame instance to pick one out of multiple options with enhanced widget functionality
----@param t? selector_options Optional parameters
+---@param t? selector_parameters Optional parameters
 ---@param ancestor? selectionmanager Reference to an already existing selectionmanager instance to turn into a selector instead of creating a new instance to mutate (reusing its own already set parameters retaining their current values)
 ---@param lite? liteFlag If `false`, overrule Lite Mode and use full GUI functionality even when `WidgetToolsDB.lite` is `true` | ***Default:*** `true`
 ---@return selector|selectionmanager # References to the new [Frame](https://warcraft.wiki.gg/wiki/UIOBJECT_Frame), an array of its child [CheckButton](https://warcraft.wiki.gg/wiki/UIOBJECT_CheckButton) widget items, utility functions and more wrapped in a widget table
@@ -2722,7 +2434,7 @@ function wt.CreateSelector(t, ancestor, lite)
 	--| Parameters
 
 	---Optional parameters
-	---@class selector_options : selectionmanager_options, selectorFrame_options, selector_options_base
+	---@class selector_parameters : selectionmanager_parameters, selectorFrame_parameters, selector_parameters_base
 	---@field width? nonNegativeNumber The height is dynamically set to fit all items (and the title if set), the width may be specified | ***Default:*** *dynamically set to fit all columns of items* or `t.label` and 180 or 0 *(whichever is greater)*<ul><li>***Note:*** The width of each individual item will be set to `t.width` if `t.columns` is 1 and `t.width` is specified.</li></ul>
 	---@field items? string[]|integer List of names of all selectable options to be shown as the label of the toggle button representing the item within the selector container frame (if `t.labels` is `true`) or their count for sets of unnamed items | ***Default:*** `0`
 	---@field tooltips? itemTooltipTextData[] List of textlines to be added to the tooltip of the item displayed when mousing over the toggle button
@@ -2730,10 +2442,10 @@ function wt.CreateSelector(t, ancestor, lite)
 	---@field labels? boolean Whether or not to add the labels to the right of each newly created widget item | ***Default:*** `true`
 	---@field listeners? selector_listeners|selectionmanager_listeners|datamanager_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 
-		---@class selectorFrame_options : labeledChildFrame, tooltipDescribableWidget, arrangeableFrame, positionableFrame, visibleFrame, eventFrame
+		---@class selectorFrame_parameters : labeledChildFrame, tooltipDescribableWidget, arrangeableFrame, positionableFrame, visibleFrame, eventFrame
 		---@field name? frameName ***Default:*** `"Selector"`
 
-		---@class selector_options_base : tooltipDescribableSettingsWidget
+		---@class selector_parameters_base : tooltipDescribableSettingsWidget
 		---@field clearable? boolean If `true`, the selection should be clearable by right clicking on its radio buttons, setting the selected value to nil | ***Default:*** `false`
 
 		---@class itemTooltipTextData : tooltipTextData
@@ -2752,7 +2464,7 @@ function wt.CreateSelector(t, ancestor, lite)
 			---@field handler selector_handler_loaded Handler function to register for call
 
 				---@alias selector_handler_loaded
-				---| fun(self: selector, success: boolean) Called when an "loaded" event is invoked after the data of this widget has been loaded from storage<p>@*param* `self` selector ― Reference to the selector widget</p><p>@*param* `success` boolean ― `true` if data was returned by `t.data.read()` and it was loaded to the widget</p>
+				---| fun(self: selector, success: boolean) Called when an "loaded" event is invoked after the data of this widget has been loaded from storage<p>@*param* `self` selector ― Reference to the selector widget</p><p>@*param* `success` boolean ― `true` if data was returned by `t.data.reader()` and it was loaded to the widget</p>
 
 			---@class selector_listener_saved : indexedEventHandler
 			---@field handler selector_handler_saved Handler function to register for call
@@ -2858,7 +2570,7 @@ function wt.CreateSelector(t, ancestor, lite)
 end
 
 ---Create a dropdown radio button selector GUI frame instance to pick one out of multiple options with enhanced widget functionality
----@param t? dropdownSelector_options Optional parameters
+---@param t? dropdownSelector_parameters Optional parameters
 ---@param ancestor? selectionmanager Reference to an already existing selectionmanager instance to turn into a dropdown selector instead of creating a new instance to mutate (reusing its own already set parameters retaining their current values)
 ---@param lite? liteFlag If `false`, overrule Lite Mode and use full GUI functionality even when `WidgetToolsDB.lite` is `true` | ***Default:*** `true`
 ---@return dropdownSelector|selectionmanager # References to the new [Frame](https://warcraft.wiki.gg/wiki/UIOBJECT_Frame), an array of its child [CheckButton](https://warcraft.wiki.gg/wiki/UIOBJECT_CheckButton) widget items, a toggle [Button](https://warcraft.wiki.gg/wiki/UIOBJECT_Button), utility functions and more wrapped in a widget table
@@ -2867,7 +2579,7 @@ function wt.CreateDropdownSelector(t, ancestor, lite)
 	--| Parameters
 
 	---Optional parameters
-	---@class dropdownSelector_options : selector_options, widgetWidthValue, tooltipDescribableSettingsWidget
+	---@class dropdownSelector_parameters : selector_parameters, widgetWidthValue, tooltipDescribableSettingsWidget
 	---@field name? frameName ***Default:*** `"Dropdown"`
 	---@field width? nonNegativeNumber The width of the dropdown frame containing the toggle and (optionally) cycle buttons and the label (if `t.label` is `true`) | ***Default:*** `180`
 	---@field scrollThreshold? integer Number of items to show before changing the dropdown menu to be scrollable | ***Default:*** 15<ul><li>***Note:*** Scrollability does not change when the number of items change after the initial setup.</li></ul>
@@ -2893,7 +2605,7 @@ function wt.CreateDropdownSelector(t, ancestor, lite)
 			---@field handler dropdownSelector_handler_loaded Handler function to register for call
 
 				---@alias dropdownSelector_handler_loaded
-				---| fun(self: dropdownSelector, success: boolean) Called when an "loaded" event is invoked after the data of this widget has been loaded from storage<p>@*param* `self` dropdownSelector ― Reference to the dropdownSelector widget</p><p>@*param* `success` boolean ― `true` if data was returned by `t.data.read()` and it was loaded to the widget</p>
+				---| fun(self: dropdownSelector, success: boolean) Called when an "loaded" event is invoked after the data of this widget has been loaded from storage<p>@*param* `self` dropdownSelector ― Reference to the dropdownSelector widget</p><p>@*param* `success` boolean ― `true` if data was returned by `t.data.reader()` and it was loaded to the widget</p>
 
 			---@class dropdownSelector_listener_saved : indexedEventHandler
 			---@field handler dropdownSelector_handler_saved Handler function to register for call
@@ -3003,7 +2715,7 @@ end
 ---Create a special radio button selector GUI frame instance to pick an Anchor Point, a horizontal or vertical text alignment or Frame Strata value with enhanced widget functionality
 ---@param itemset CreateSpecialRadiogroup_param_itemset Specify what type of selector should be created
 --- - ***Note:*** Value is overwritten by `ancestor:GetItemset()` if a valid `selector` is provided.
----@param t? specialRadiogroup_options Optional parameters
+---@param t? specialRadiogroup_parameters Optional parameters
 ---@param ancestor? specialSelector Reference to an already existing special selector instance to turn into a special radio button selector instead of creating a new instance to mutate (reusing its own already set parameters retaining their current values)
 ---@param lite? liteFlag If `false`, overrule Lite Mode and use full GUI functionality even when `WidgetToolsDB.lite` is `true` | ***Default:*** `true`
 ---@return specialSelector|specialRadiogroup # References to the new [Frame](https://warcraft.wiki.gg/wiki/UIOBJECT_Frame), an array of its child [CheckButton](https://warcraft.wiki.gg/wiki/UIOBJECT_CheckButton) widget items, utility functions and more wrapped in a widget table
@@ -3016,7 +2728,7 @@ function wt.CreateSpecialRadiogroup(itemset, t, ancestor, lite)
 	---@alias CreateSpecialRadiogroup_param_itemset SpecialSelectorItemset?
 
 	---Optional parameters
-	---@class specialRadiogroup_options : specialSelector_options, selectorFrame_options, selector_options_base
+	---@class specialRadiogroup_parameters : specialSelector_parameters, selectorFrame_parameters, selector_parameters_base
 	---@field listeners? specialRadiogroup_listeners|specialSelector_listeners|datamanager_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 
 		---@class specialRadiogroup_listeners : specialSelector_listeners
@@ -3030,7 +2742,7 @@ function wt.CreateSpecialRadiogroup(itemset, t, ancestor, lite)
 			---@field handler specialRadiogroup_handler_loaded Handler function to register for call
 
 				---@alias specialRadiogroup_handler_loaded
-				---| fun(self: specialSelector, success: boolean) Called when an "loaded" event is invoked after the data of this widget has been loaded from storage<p>@*param* `self` specialSelector ― Reference to the selectionmanager widget</p><p>@*param* `success` boolean ― `true` if data was returned by `t.data.read()` and it was loaded to the widget</p>
+				---| fun(self: specialSelector, success: boolean) Called when an "loaded" event is invoked after the data of this widget has been loaded from storage<p>@*param* `self` specialSelector ― Reference to the selectionmanager widget</p><p>@*param* `success` boolean ― `true` if data was returned by `t.data.reader()` and it was loaded to the widget</p>
 
 			---@class specialRadiogroup_listener_saved : indexedEventHandler
 			---@field handler specialRadiogroup_handler_saved Handler function to register for call
@@ -3105,7 +2817,7 @@ end
 --[[ MULTISELECTION ]]
 
 ---Create a non-GUI multiselection datamanager widget instance (managing a set of binary datamanager child widgets) with boolean mask data management logic
----@param t? multiselectionmanager_options Optional parameters
+---@param t? multiselectionmanager_parameters Optional parameters
 ---@return multiselectionmanager multiselectionmanager Reference to the new multiselectionmanager widget, utility functions and more wrapped in a widget table
 function wt.CreateMultiselectionmanager(t)
 
@@ -3122,13 +2834,13 @@ function wt.CreateMultiselectionmanager(t)
 		local function writer(data) end ---@cast writer +?
 
 	---Optional parameters
-	---@class multiselectionmanager_options : datamanager_options
+	---@class multiselectionmanager_parameters : datamanager_parameters
 	---@field items? (selectionItemData|binary)[] Table containing subtables with data used to create item widgets, or already existing binary datamanagers
 	---@field limits? limitValues Parameters to specify the limits of the number of selectable items
 	---@field listeners? multiselectionmanager_listeners|datamanager_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 	---@field getData? fun(): selections: boolean[] Utility called to read the data from storage (and convert, evaluate or modify it as needed)<p>@*return* `selections` boolean[] | ***Default:*** *no selected items: `false[]`*</p>
 	---@field saveData? fun(selections?: boolean[]) Utility called to write the data to storage (and convert, evaluate or modify it as needed)<p>@*param* `selections`? boolean[] | ***Default:*** *no selected items: `false[]`*</p>
-	---@field value? boolean[] Ordered list of item states to set during initialization | ***Default:*** `t.data.read()` or `t.default` if invalid
+	---@field value? boolean[] Ordered list of item states to set during initialization | ***Default:*** `t.data.reader()` or `t.default` if invalid
 	---@field default? boolean[] Default value of the widget | ***Default:*** *no selected items: `false[]`*
 	t = { reader = reader, writer = writer, }
 
@@ -3150,7 +2862,7 @@ function wt.CreateMultiselectionmanager(t)
 			---@field handler multiselectionmanager_handler_loaded Handler function to register for call
 
 				---@alias multiselectionmanager_handler_loaded
-				---| fun(self: multiselectionmanager, success: boolean) Called when an "loaded" event is invoked after the data of this widget has been loaded from storage<p>@*param* `self` multiselectionmanager ― Reference to the multiselectionmanager widget</p><p>@*param* `success` boolean ― `true` if data was returned by `t.data.read()` and it was loaded to the widget</p>
+				---| fun(self: multiselectionmanager, success: boolean) Called when an "loaded" event is invoked after the data of this widget has been loaded from storage<p>@*param* `self` multiselectionmanager ― Reference to the multiselectionmanager widget</p><p>@*param* `success` boolean ― `true` if data was returned by `t.data.reader()` and it was loaded to the widget</p>
 
 			---@class multiselectionmanager_listener_saved : indexedEventHandler
 			---@field handler multiselectionmanager_handler_saved Handler function to register for call
@@ -3311,7 +3023,7 @@ end
 --[ Multiselector ]
 
 ---Create a multiple choice checkbox selector GUI frame instance to pick any amount out of a list of options with enhanced widget functionality
----@param t? multiselector_options Optional parameters
+---@param t? multiselector_parameters Optional parameters
 ---@param ancestor? multiselectionmanager Reference to an already existing multiselectionmanager instance to turn into a multiselector instead of creating a new instance to mutate (reusing its own already set parameters retaining their current values)
 ---@param lite? liteFlag If `false`, overrule Lite Mode and use full GUI functionality even when `WidgetToolsDB.lite` is `true` | ***Default:*** `true`
 ---@return multiselector|multiselectionmanager # References to the new [Frame](https://warcraft.wiki.gg/wiki/UIOBJECT_Frame), an array of its child [CheckButton](https://warcraft.wiki.gg/wiki/UIOBJECT_CheckButton) widget items, utility functions and more wrapped in a widget table
@@ -3320,7 +3032,7 @@ function wt.CreateMultiselector(t, ancestor, lite)
 	--| Parameters
 
 	---Optional parameters
-	---@class multiselector_options : multiselectionmanager_options, selectorFrame_options, tooltipDescribableSettingsWidget
+	---@class multiselector_parameters : multiselectionmanager_parameters, selectorFrame_parameters, tooltipDescribableSettingsWidget
 	---@field width? nonNegativeNumber The height is dynamically set to fit all items (and the title if set), the width may be specified | ***Default:*** *dynamically set to fit all columns of items* or `t.label` and 160 or 0 *(whichever is greater)*<ul><li>***Note:*** The width of each individual item will be set to `t.width` if `t.columns` is 1 and `t.width` is specified.</li></ul>
 	---@field items? selectionItemData[] Ordered set of item data used to set up checkbox children of the selectionmanager and the container frame, representing all selectable options
 	---@field labels? boolean Whether or not to add the labels to the right of each newly created widget item | ***Default:*** `true`
@@ -3341,7 +3053,7 @@ function wt.CreateMultiselector(t, ancestor, lite)
 			---@field handler multiselector_handler_loaded Handler function to register for call
 
 				---@alias multiselector_handler_loaded
-				---| fun(self: multiselectionmanager, success: boolean) Called when an "loaded" event is invoked after the data of this widget has been loaded from storage<p>@*param* `self` multiselector ― Reference to the selectionmanager widget</p><p>@*param* `success` boolean ― `true` if data was returned by `t.data.read()` and it was loaded to the widget</p>
+				---| fun(self: multiselectionmanager, success: boolean) Called when an "loaded" event is invoked after the data of this widget has been loaded from storage<p>@*param* `self` multiselector ― Reference to the selectionmanager widget</p><p>@*param* `success` boolean ― `true` if data was returned by `t.data.reader()` and it was loaded to the widget</p>
 
 			---@class multiselector_listener_saved : indexedEventHandler
 			---@field handler multiselector_handler_saved Handler function to register for call
@@ -3457,7 +3169,7 @@ end
 --[[ TEXT ]]
 
 ---Create a non-GUI textual datamanager widget instance with string data management logic
----@param t? textual_options Optional parameters
+---@param t? textual_parameters Optional parameters
 ---@return textual textual Reference to the new textual datamanager, utility functions and more wrapped in a widget table
 function wt.CreateTextual(t)
 
@@ -3474,48 +3186,13 @@ function wt.CreateTextual(t)
 		local function writer(text) end ---@cast writer +?
 
 	---Optional parameters
-	---@class textual_options : datamanager_options
+	---@class textual_parameters : datamanager_parameters
 	---@field color? color Apply the specified color to all text in the editbox (overriding all font objects set in `t.font`)
-	---@field listeners? textual_listeners|datamanager_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
-	---@field value? string The starting text to be set during initialization | ***Default:*** `t.data.read()` or `t.default` if invalid
+	---@field listeners? datamanager_listeners<textual, textual_value> Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
+	---@field value? string The starting text to be set during initialization | ***Default:*** `t.data.reader()` or `t.default` if invalid
 	---@field default? string Default value of the widget | ***Default:*** `""`
 
-		---@class textual_listeners : datamanager_listeners
-		---@field [1]? table<string, textual_listener[]> Table of key, value pairs of unique event identifier tags to register as custom widget events and ordered lists of handler functions to register for call when the event they are assigned to is invoked
-		---@field loaded? textual_listener_loaded[] Ordered list of functions to call when an "loaded" event is invoked after the data of this widget has been loaded from storage
-		---@field saved? textual_listener_saved[] Ordered list of functions to call when an "saved" event is invoked after the data of this widget has been saved to storage
-		---@field changed? textual_listener_changed[] Ordered list of functions to call when a "changed" event is invoked after `textual:SetText(...)` was called
-		---@field enabled? textual_listener_enabled[] Ordered list of functions to call when an "enabled" event is invoked after `textual:SetEnabled(...)` was called
-
-			---@class textual_listener_loaded : indexedEventHandler
-			---@field handler textual_handler_loaded Handler function to register for call
-
-				---@alias textual_handler_loaded
-				---| fun(self: textual, success: boolean) Called when an "loaded" event is invoked after the data of this widget has been loaded from storage<p>@*param* `self` textual ― Reference to the widget table</p><p>@*param* `success` boolean ― `true` if data was returned by `t.data.read()` and it was loaded to the widget</p>
-
-			---@class textual_listener_saved : indexedEventHandler
-			---@field handler textual_handler_saved Handler function to register for call
-
-				---@alias textual_handler_saved
-				---| fun(self: textual, success: boolean) Called when an "saved" event is invoked after the data of this widget has been saved to storage<p>@*param* `self` textual ― Reference to the widget table</p><p>@*param* `success` boolean ― `true` if data was committed successfully via `t.data.write(...)`</p>
-
-			---@class textual_listener_changed : indexedEventHandler
-			---@field handler textual_handler_changed Handler function to register for call
-
-				---@alias textual_handler_changed
-				---| fun(self: textual, text: string, user: boolean) Called when an "changed" event is invoked after `textual:SetText(...)` was called<p>@*param* `self` textual ― Reference to the binary widget</p><p>@*param* `text` string ― The current value of the widget</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
-
-			---@class textual_listener_enabled : indexedEventHandler
-			---@field handler textual_handler_enabled Handler function to register for call
-
-				---@alias textual_handler_enabled
-				---| fun(self: textual, state: boolean, user: boolean) Called when an "enabled" event is invoked after `textual:SetEnabled(...)` was called<p>@*param* `self` textual ― Reference to the widget table</p><p>@*param* `state` boolean ― `true` if the widget is enabled</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
-
-			---@class textual_listener : indexedEventHandler
-			---@field handler textual_handler Handler function to register for call
-
-				---@alias textual_handler
-				---| fun(self: textual, ...: any) Called when a custom event is invoked<p>@*param* `self` textual ― Reference to the widget table</p><p>@*param* `...` any — Any leftover arguments</p>
+		---@alias textual_value string
 
 	--| Returns
 
@@ -3600,7 +3277,7 @@ end
 --[ Editbox]
 
 ---Create a default single-line Blizzard editbox GUI frame instance with enhanced widget functionality
----@param t? editbox_options Optional parameters
+---@param t? editbox_parameters Optional parameters
 ---@param ancestor? textual Reference to an already existing textual datamanager instance to turn into an editbox instead of creating a new instance to mutate (reusing its own already set parameters retaining their current values)
 ---@param lite? liteFlag If `false`, overrule Lite Mode and use full GUI functionality even when `WidgetToolsDB.lite` is `true` | ***Default:*** `true`
 ---@return textualEditbox|textual # Reference to the new [EditBox](hhttps://warcraft.wiki.gg/wiki/UIOBJECT_EditBox), its holder [Frame](https://warcraft.wiki.gg/wiki/UIOBJECT_Frame), utility functions and more wrapped in a widget table
@@ -3609,7 +3286,7 @@ function wt.CreateEditbox(t, ancestor, lite)
 	--| Properties
 
 	---Optional parameters
-	---@class editbox_options : textual_options, labeledChildFrame, tooltipDescribableWidget, arrangeableFrame, positionableFrame, visibleFrame, eventFrame, tooltipDescribableSettingsWidget
+	---@class editbox_parameters : textual_parameters, labeledChildFrame, tooltipDescribableWidget, arrangeableFrame, positionableFrame, visibleFrame, eventFrame, tooltipDescribableSettingsWidget
 	---@field name? frameName ***Default:*** `"Textbox"`
 	---@field width? nonNegativeNumber ***Default:***  `180`
 	---@field height? nonNegativeNumber ***Default:*** `18`
@@ -3645,7 +3322,7 @@ function wt.CreateEditbox(t, ancestor, lite)
 			---@field handler editbox_handler_loaded Handler function to register for call
 
 				---@alias editbox_handler_loaded
-				---| fun(self: textual, success: boolean) Called when an "loaded" event is invoked after the data of this widget has been loaded from storage<p>@*param* `self` textual ― Reference to the widget table</p><p>@*param* `success` boolean ― `true` if data was returned by `t.data.read()` and it was loaded to the widget</p>
+				---| fun(self: textual, success: boolean) Called when an "loaded" event is invoked after the data of this widget has been loaded from storage<p>@*param* `self` textual ― Reference to the widget table</p><p>@*param* `success` boolean ― `true` if data was returned by `t.data.reader()` and it was loaded to the widget</p>
 
 			---@class editbox_listener_saved : indexedEventHandler
 			---@field handler editbox_handler_saved Handler function to register for call
@@ -3721,7 +3398,7 @@ function wt.CreateEditbox(t, ancestor, lite)
 end
 
 ---Create a single-line Blizzard editbox GUI frame instance with customizable UI elements and enhanced widget functionality
----@param t? customEditbox_options Optional parameters
+---@param t? customEditbox_parameters Optional parameters
 ---@param ancestor? textual Reference to an already existing textual datamanager instance to turn into a customizable editbox instead of creating a new instance to mutate (reusing its own already set parameters retaining their current values)
 ---@param lite? liteFlag If `false`, overrule Lite Mode and use full GUI functionality even when `WidgetToolsDB.lite` is `true` | ***Default:*** `true`
 ---@return customEditbox|textual # Reference to the new [EditBox](hhttps://warcraft.wiki.gg/wiki/UIOBJECT_EditBox), its holder [Frame](https://warcraft.wiki.gg/wiki/UIOBJECT_Frame), utility functions and more wrapped in a widget table
@@ -3730,7 +3407,7 @@ function wt.CreateCustomEditbox(t, ancestor, lite)
 	--| Properties
 
 	---Optional parameters
-	---@class customEditbox_options : editbox_options, customizableObject
+	---@class customEditbox_parameters : editbox_parameters, customizableObject
 	---@field listeners? customEditbox_listeners|textual_listeners|datamanager_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 
 		---@class customEditbox_listeners : textual_listeners
@@ -3744,7 +3421,7 @@ function wt.CreateCustomEditbox(t, ancestor, lite)
 			---@field handler customEditbox_handler_loaded Handler function to register for call
 
 				---@alias customEditbox_handler_loaded
-				---| fun(self: textual, success: boolean) Called when an "loaded" event is invoked after the data of this widget has been loaded from storage<p>@*param* `self` textual ― Reference to the widget table</p><p>@*param* `success` boolean ― `true` if data was returned by `t.data.read()` and it was loaded to the widget</p>
+				---| fun(self: textual, success: boolean) Called when an "loaded" event is invoked after the data of this widget has been loaded from storage<p>@*param* `self` textual ― Reference to the widget table</p><p>@*param* `success` boolean ― `true` if data was returned by `t.data.reader()` and it was loaded to the widget</p>
 
 			---@class customEditbox_listener_saved : indexedEventHandler
 			---@field handler customEditbox_handler_saved Handler function to register for call
@@ -3816,7 +3493,7 @@ function wt.CreateCustomEditbox(t, ancestor, lite)
 end
 
 ---Create a default multiline Blizzard editbox GUI frame instance with enhanced widget functionality
----@param t? multilineEditbox_options Optional parameters
+---@param t? multilineEditbox_parameters Optional parameters
 ---@param ancestor? textual Reference to an already existing textual datamanager instance to turn into a multiline editbox instead of creating a new instance to mutate (reusing its own already set parameters retaining their current values)
 ---@param lite? liteFlag If `false`, overrule Lite Mode and use full GUI functionality even when `WidgetToolsDB.lite` is `true` | ***Default:*** `true`
 ---@return multilineEditbox|textual # Reference to the new [EditBox](hhttps://warcraft.wiki.gg/wiki/UIOBJECT_EditBox), its holder [Frame](https://warcraft.wiki.gg/wiki/UIOBJECT_Frame), utility functions and more wrapped in a widget table
@@ -3825,7 +3502,7 @@ function wt.CreateMultilineEditbox(t, ancestor, lite)
 	--| Parameters
 
 	---Optional parameters
-	---@class multilineEditbox_options : editbox_options, scrollSpeedData
+	---@class multilineEditbox_parameters : editbox_parameters, scrollSpeedData
 	---@field width? nonNegativeNumber
 	---@field height? nonNegativeNumber
 	---@field charCount? boolean Show or hide the remaining number of characters | ***Default:*** `t.charLimit` > 0
@@ -3844,7 +3521,7 @@ function wt.CreateMultilineEditbox(t, ancestor, lite)
 			---@field handler multilineEditbox_handler_loaded Handler function to register for call
 
 				---@alias multilineEditbox_handler_loaded
-				---| fun(self: multilineEditbox, success: boolean) Called when an "loaded" event is invoked after the data of this widget has been loaded from storage<p>@*param* `self` multilineEditbox ― Reference to the widget table</p><p>@*param* `success` boolean ― `true` if data was returned by `t.data.read()` and it was loaded to the widget</p>
+				---| fun(self: multilineEditbox, success: boolean) Called when an "loaded" event is invoked after the data of this widget has been loaded from storage<p>@*param* `self` multilineEditbox ― Reference to the widget table</p><p>@*param* `success` boolean ― `true` if data was returned by `t.data.reader()` and it was loaded to the widget</p>
 
 			---@class multilineEditbox_listener_saved : indexedEventHandler
 			---@field handler multilineEditbox_handler_saved Handler function to register for call
@@ -3930,14 +3607,14 @@ end
 --[ Copybox]
 
 ---Create a custom button with a toggled textline & editbox from which text can be copied
----@param t? copybox_options Optional parameters
+---@param t? copybox_parameters Optional parameters
 ---@return copybox copybox References to the new [Frame](https://warcraft.wiki.gg/wiki/UIOBJECT_Frame), its child widgets & their custom values, utility functions and more wrapped in a widget table
 function wt.CreateCopybox(t)
 
 	--| Parameters
 
 	---Optional parameters
-	---@class copybox_options : labeledChildFrame, tooltipDescribableWidget, arrangeableFrame, positionableFrame, visibleFrame
+	---@class copybox_parameters : labeledChildFrame, tooltipDescribableWidget, arrangeableFrame, positionableFrame, visibleFrame
 	---@field name? frameName ***Default:*** `"Copybox"`
 	---@field width? nonNegativeNumber ***Default:***  `180`
 	---@field height? nonNegativeNumber ***Default:*** `18`
@@ -3993,7 +3670,7 @@ end
 --[[ NUMERIC ]]
 
 ---Create a non-GUI numeric datamanager widget instance with number data management logic
----@param t? numeric_options Optional parameters
+---@param t? numeric_parameters Optional parameters
 ---@return numeric numeric Reference to the new numeric widget, utility functions and more wrapped in a widget table
 function wt.CreateNumeric(t)
 
@@ -4010,7 +3687,7 @@ function wt.CreateNumeric(t)
 		local function writer(data) end ---@cast writer +?
 
 	---Optional parameters
-	---@class numeric_options : datamanager_options
+	---@class numeric_parameters : datamanager_parameters
 	---@field fractional? integer If the value is fractional, display this many decimal digits | ***Default:*** *the most amount of digits present in the fractional part of* `t.min`, `t.max` *or* `t.step`
 	---@field min? number Lower numeric value limit | ***Range:*** (`any`, `t.max`) | ***Default:*** `0`
 	---@field max? number Upper numeric value limit | ***Range:*** (`t.min`, `any`) | ***Default:*** 100
@@ -4020,7 +3697,7 @@ function wt.CreateNumeric(t)
 	---@field listeners? numeric_listeners|datamanager_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 	---@field getData? fun(): value: number|nil Utility called to read the data from storage (and convert, evaluate or modify it as needed)<p>@*return* `value` number|nil | ***Default:*** `t.min`<p>
 	---@field saveData? fun(value: number) Utility called to write the data to storage (and convert, evaluate or modify it as needed)<p>@*param* `value` number</p>
-	---@field value? number The starting value of the widget to set during initialization | ***Default:*** `t.data.read()` or `t.default` if invalid
+	---@field value? number The starting value of the widget to set during initialization | ***Default:*** `t.data.reader()` or `t.default` if invalid
 	---@field default? number Default value of the widget | ***Default:*** `t.min`
 	t = { reader = reader, writer = writer, }
 
@@ -4037,7 +3714,7 @@ function wt.CreateNumeric(t)
 			---@field handler numeric_handler_loaded Handler function to register for call
 
 				---@alias numeric_handler_loaded
-				---| fun(self: numeric, success: boolean) Called when an "loaded" event is invoked after the data of this widget has been loaded from storage<p>@*param* `self` numeric ― Reference to the widget table</p><p>@*param* `success` boolean ― `true` if data was returned by `t.data.read()` and it was loaded to the widget</p>
+				---| fun(self: numeric, success: boolean) Called when an "loaded" event is invoked after the data of this widget has been loaded from storage<p>@*param* `self` numeric ― Reference to the widget table</p><p>@*param* `success` boolean ― `true` if data was returned by `t.data.reader()` and it was loaded to the widget</p>
 
 			---@class numeric_listener_saved : indexedEventHandler
 			---@field handler numeric_handler_saved Handler function to register for call
@@ -4216,7 +3893,7 @@ end
 --[ Slider]
 
 ---Create a Blizzard slider GUI frame instance with enhanced widget functionality
----@param t? slider_options Optional parameters
+---@param t? slider_parameters Optional parameters
 ---@param ancestor? numeric Reference to an already existing numeric datamanager instance to turn into a slider instead of creating a new instance to mutate (reusing its own already set parameters retaining their current values)
 ---@param lite? liteFlag If `false`, overrule Lite Mode and use full GUI functionality even when `WidgetToolsDB.lite` is `true` | ***Default:*** `true`
 ---@return numericSlider|numeric # References to the new [Slider](https://warcraft.wiki.gg/wiki/UIOBJECT_Slider), its holder [Frame](https://warcraft.wiki.gg/wiki/UIOBJECT_Frame), child widgets, utility functions and more wrapped in a widget table
@@ -4225,7 +3902,7 @@ function wt.CreateSlider(t, ancestor, lite)
 	--| Parameters
 
 	---Optional parameters
-	---@class slider_options : numeric_options, labeledChildFrame, tooltipDescribableWidget, arrangeableFrame, positionableFrame, widgetWidthValue, visibleFrame, eventFrame, tooltipDescribableSettingsWidget
+	---@class slider_parameters : numeric_parameters, labeledChildFrame, tooltipDescribableWidget, arrangeableFrame, positionableFrame, widgetWidthValue, visibleFrame, eventFrame, tooltipDescribableSettingsWidget
 	---@field name? frameName ***Default:*** `"Slider"`
 	---@field valuebox? boolean Whether or not should the slider have an [EditBox](https://warcraft.wiki.gg/wiki/UIOBJECT_EditBox) as a child to manually enter a precise value to move the slider to | ***Default:*** `true`
 	---@field listeners? slider_listeners|numeric_listeners|datamanager_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
@@ -4244,7 +3921,7 @@ function wt.CreateSlider(t, ancestor, lite)
 			---@field handler slider_handler_loaded Handler function to register for call
 
 				---@alias slider_handler_loaded
-				---| fun(self: slider, success: boolean) Called when an "loaded" event is invoked after the data of this widget has been loaded from storage<p>@*param* `self` slider ― Reference to the widget table</p><p>@*param* `success` boolean ― `true` if data was returned by `t.data.read()` and it was loaded to the widget</p>
+				---| fun(self: slider, success: boolean) Called when an "loaded" event is invoked after the data of this widget has been loaded from storage<p>@*param* `self` slider ― Reference to the widget table</p><p>@*param* `success` boolean ― `true` if data was returned by `t.data.reader()` and it was loaded to the widget</p>
 
 			---@class slider_listener_saved : indexedEventHandler
 			---@field handler slider_handler_saved Handler function to register for call
@@ -4351,7 +4028,7 @@ function wt.CreateSlider(t, ancestor, lite)
 end
 
 ---Create a classic Blizzard slider GUI frame instance with enhanced widget functionality
----@param t? classicSlider_options Optional parameters
+---@param t? classicSlider_parameters Optional parameters
 ---@param ancestor? numeric Reference to an already existing numeric datamanager instance to turn into a classic slider instead of creating a new instance to mutate (reusing its own already set parameters retaining their current values)
 ---@param lite? liteFlag If `false`, overrule Lite Mode and use full GUI functionality even when `WidgetToolsDB.lite` is `true` | ***Default:*** `true`
 ---@return classicSlider|numeric # References to the new [Slider](https://warcraft.wiki.gg/wiki/UIOBJECT_Slider), its holder [Frame](https://warcraft.wiki.gg/wiki/UIOBJECT_Frame), child widgets, utility functions and more wrapped in a widget table
@@ -4360,7 +4037,7 @@ function wt.CreateClassicSlider(t, ancestor, lite)
 	--| Parameters
 
 	---Optional parameters
-	---@class classicSlider_options : slider_options
+	---@class classicSlider_parameters : slider_parameters
 	---@field sideButtons? boolean Whether or not to add increase/decrease buttons next to the slider to change the value by the increment set in `t.step` | ***Default:*** `true`
 	---@field listeners? classicSlider_listeners|numeric_listeners|datamanager_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 
@@ -4377,7 +4054,7 @@ function wt.CreateClassicSlider(t, ancestor, lite)
 			---@field handler classicSlider_handler_loaded Handler function to register for call
 
 				---@alias classicSlider_handler_loaded
-				---| fun(self: slider, success: boolean) Called when an "loaded" event is invoked after the data of this widget has been loaded from storage<p>@*param* `self` slider ― Reference to the widget table</p><p>@*param* `success` boolean ― `true` if data was returned by `t.data.read()` and it was loaded to the widget</p>
+				---| fun(self: slider, success: boolean) Called when an "loaded" event is invoked after the data of this widget has been loaded from storage<p>@*param* `self` slider ― Reference to the widget table</p><p>@*param* `success` boolean ― `true` if data was returned by `t.data.reader()` and it was loaded to the widget</p>
 
 			---@class classicSlider_listener_saved : indexedEventHandler
 			---@field handler classicSlider_handler_saved Handler function to register for call
@@ -4479,7 +4156,7 @@ end
 --[[ COLOR ]]
 
 ---Create a non-GUI colormanager datamanager widget instance with color data management logic
----@param t? colormanager_options Optional parameters
+---@param t? colormanager_parameters Optional parameters
 ---@return colormanager colormanager Reference to the new color pick manager widget, utility functions and more wrapped in a widget table
 function wt.CreateColormanager(t)
 
@@ -4496,12 +4173,12 @@ function wt.CreateColormanager(t)
 		local function writer(data) end ---@cast writer +?
 
 	---Optional parameters
-	---@class colormanager_options : datamanager_options
+	---@class colormanager_parameters : datamanager_parameters
 	---@field listeners? colormanager_listeners|datamanager_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 	---@field onCancel? function The function to be called when the color change is cancelled (after calling `t.onColorUpdate`)
 	---@field getData? fun(): color: color|nil Utility called to read the data from storage (and convert, evaluate or modify it as needed)<p>@*return* `color` colorData|nil | ***Default:*** *opaque white:* `{ r = 1, g = 1, b = 1, a = 1 }`</p>
 	---@field saveData? fun(color: color) Utility called to write the data to storage (and convert, evaluate or modify it as needed)<p>@*param* `color` colorData</p>
-	---@field value? colorData_whiteDefault Values to use as the starting color set during initialization | ***Default:*** `t.data.read()` or `t.default` if invalid<ul><li>***Note:*** If the alpha start value was not set, configure the color picker to handle RBG values exclusively instead of the full RGBA.</li></ul>
+	---@field value? colorData_whiteDefault Values to use as the starting color set during initialization | ***Default:*** `t.data.reader()` or `t.default` if invalid<ul><li>***Note:*** If the alpha start value was not set, configure the color picker to handle RBG values exclusively instead of the full RGBA.</li></ul>
 	---@field default? color Default value of the widget | ***Default:*** *opaque white:* `{ r = 1, g = 1, b = 1, a = 1 }`
 
 		---@class colormanager_listeners : datamanager_listeners
@@ -4515,7 +4192,7 @@ function wt.CreateColormanager(t)
 			---@field handler colormanager_handler_loaded Handler function to register for call
 
 				---@alias colormanager_handler_loaded
-				---| fun(self: colormanager, success: boolean) Called when an "loaded" event is invoked after the data of this widget has been loaded from storage<p>@*param* `self` colormanager ― Reference to the widget table</p><p>@*param* `success` boolean ― `true` if data was returned by `t.data.read()` and it was loaded to the widget</p>
+				---| fun(self: colormanager, success: boolean) Called when an "loaded" event is invoked after the data of this widget has been loaded from storage<p>@*param* `self` colormanager ― Reference to the widget table</p><p>@*param* `success` boolean ― `true` if data was returned by `t.data.reader()` and it was loaded to the widget</p>
 
 			---@class colormanager_listener_saved : indexedEventHandler
 			---@field handler colormanager_handler_saved Handler function to register for call
@@ -4633,7 +4310,7 @@ end
 --[ Colorpicker ]
 
 ---Create a color picker GUI frame instance with HEX(A) & RGB(A) input while utilizing the [ColorPickerFrame](https://warcraft.wiki.gg/wiki/Using_the_ColorPickerFrame) wheel
----@param t? colorpicker_options Optional parameters
+---@param t? colorpicker_parameters Optional parameters
 ---@param ancestor? colormanager Reference to an already existing color datamanager instance to turn into a colorpicker instead of creating a new instance to mutate (reusing its own already set parameters retaining their current values)
 ---@param lite? liteFlag If `false`, overrule Lite Mode and use full GUI functionality even when `WidgetToolsDB.lite` is `true` | ***Default:*** `true`
 ---@return colorpicker|colormanager # Reference to the new [Frame](https://warcraft.wiki.gg/wiki/UIOBJECT_Frame), utility functions and more wrapped in a widget table
@@ -4642,7 +4319,7 @@ function wt.CreateColorpicker(t, ancestor, lite)
 	--| Properties
 
 	---Optional parameters
-	---@class colorpicker_options : colormanager_options, labeledChildFrame, tooltipDescribableWidget, arrangeableFrame, positionableFrame, visibleFrame, eventFrame, tooltipDescribableSettingsWidget
+	---@class colorpicker_parameters : colormanager_parameters, labeledChildFrame, tooltipDescribableWidget, arrangeableFrame, positionableFrame, visibleFrame, eventFrame, tooltipDescribableSettingsWidget
 	---@field name? frameName ***Default:*** `"Colorpicker"`
 	---@field width? nonNegativeNumber The height is defaulted to 36, the width may be specified | ***Default:*** 120
 	---@field listeners? colorpicker_listeners|colormanager_listeners|datamanager_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
@@ -4658,7 +4335,7 @@ function wt.CreateColorpicker(t, ancestor, lite)
 			---@field handler colorpicker_handler_loaded Handler function to register for call
 
 				---@alias colorpicker_handler_loaded
-				---| fun(self: colorpicker, success: boolean) Called when an "loaded" event is invoked after the data of this widget has been loaded from storage<p>@*param* `self` colorpicker ― Reference to the widget table</p><p>@*param* `success` boolean ― `true` if data was returned by `t.data.read()` and it was loaded to the widget</p>
+				---| fun(self: colorpicker, success: boolean) Called when an "loaded" event is invoked after the data of this widget has been loaded from storage<p>@*param* `self` colorpicker ― Reference to the widget table</p><p>@*param* `success` boolean ― `true` if data was returned by `t.data.reader()` and it was loaded to the widget</p>
 
 			---@class colorpicker_listener_saved : indexedEventHandler
 			---@field handler colorpicker_handler_saved Handler function to register for call
@@ -4739,7 +4416,7 @@ end
 --[[ POSITION ]]
 
 ---Create a non-GUI position datamanager widget instance with frame positioning data management logic
----@param t positionmanager_options Optional parameters
+---@param t positionmanager_parameters Optional parameters
 ---@return positionmanager positionmanager Reference to the new positionmanager widget, utility functions and more wrapped in a widget table
 function wt.CreatePositionmanager(t)
 
@@ -4756,7 +4433,7 @@ function wt.CreatePositionmanager(t)
 		local function writer(data) end ---@cast writer +?
 
 	---Optional parameters
-	---@class positionmanager_options : datamanager_options, settingsmanager_options
+	---@class positionmanager_parameters : datamanager_parameters, settingsmanager_parameters
 	t = { reader = reader, writer = writer, }
 
 	--| Returns
@@ -4777,7 +4454,7 @@ end
 ---@param getData fun(): table: positionPresetData|table Return a reference to the table within a SavedVariables(PerCharacter) addon database where data is committed to
 ---@param defaultData positionPresetData|table Reference to the table containing the default values<ul><li>***Note:*** The defaults table should contain values under matching keys to the values within *t.data.read()*.</li></ul>
 ---@param settingsData positionOptionsSettingsData|table Reference to the SavedVariables or SavedVariablesPerCharacter table where settings specifications are to be stored and loaded from<ul><li>***Note:*** A boolean value will be created under the key `keepInPlace` if it didn't already exist in this table.</li></ul>
----@param t positionManagement_options Optional parameters
+---@param t positionManagement_parameters Optional parameters
 ---@return positionPanel? table Components of the settings panel wrapped in a table | ***Default:*** `nil`
 function wt.CreatePositionOptions(addon, frame, getData, defaultData, settingsData, t)
 
@@ -4797,7 +4474,7 @@ function wt.CreatePositionOptions(addon, frame, getData, defaultData, settingsDa
 	---@field keepInPlace boolean If `true`, don't move `frame` when changing the anchor, update the offset values instead.
 
 	---Optional parameters
-	---@class positionManagement_options : settingsWidgetPanel_frame
+	---@class positionManagement_parameters : settingsWidgetPanel_frame
 	---@field presets? presetItemList Reference to the table containing `frame` position presets to be managed by settings widgets added when set
 	---@field setMovable? movabilityData_position When specified, set `frame` as movable, dynamically updating the position settings widgets when it's moved by the user
 	---@field dataManagement? settingsData_position Register the widgets to settings data management to be linked with the specified key under the specified category
@@ -4896,29 +4573,29 @@ end
 --[[ FONT ]]
 
 ---Create a non-GUI font datamanager widget instance with font customization data management logic
----@param t fontmanager_options Optional parameters
+---@param t fontmanager_parameters Optional parameters
 ---@return fontmanager fontmanager Reference to the new fontmanager widget, utility functions and more wrapped in a widget table
 function wt.CreateFontmanager(t)
 
 	--| Parameters
 
-		---Utility called to read the data from storage (and convert, evaluate or modify it as needed)
-		---***
-		---@return boolean data
-		local function reader() return false end ---@cast reader +?
-
-		---Utility called to write the data to storage (and convert, evaluate or modify it as needed)
-		---***
-		---@param data? boolean
-		local function writer(data) end ---@cast writer +?
-
 	---Optional parameters
-	---@class fontmanager_options : datamanager_options, settingsmanager_options
-	t = { reader = reader, writer = writer, }
+	---@class fontmanager_parameters : datamanager_parameters, settingsmanager_parameters
+	---@field default? fontOptionsData Default value of the widget | ***Default:*** `false`
+
+		---@class fontOptionsData # defaultData
+		---@field path string Path to the font file relative to the WoW client directory<ul><li>***Note:*** The use of `/` as separator is recommended (Example: Interface/AddOns/AddonNameKey/Fonts/Font.ttf), otherwise use `\\`.</li><li>***Note:*** **File format:** Font files must be in TTF or OTF format.</li></ul>
+		---@field size number Font size
+		---@field alignment JustifyHorizontal Horizontal text alignment
+		---@field colors table<string, color>|textColorData_base List of named coloring options<ul><li>***Note:*** The default color of key "base" will be added if it's missing.</ul></li>
+
+			---@class textColorData_base
+			---@field base color
+
 
 	--| Returns
 
-	---@class fontmanager : widget
+	---@class fontmanager : datamanager
 	local _ = {}
 
 	---@alias typename_fontmanager "Fontmanager"
@@ -4933,23 +4610,14 @@ end
 ---@param textline FontString Reference to the text object to create font options for
 ---@param getData fun(): table: fontOptionsData Return a reference to the table within a SavedVariables(PerCharacter) addon database where data is committed to
 ---@param defaultData fontOptionsData Reference to the table containing the default values
----@param t fontManagement_options Optional parameters
+---@param t fontManagement_parameters Optional parameters
 ---@return fontPanel? table Components of the settings panel wrapped in a table | ***Default:*** `nil`
 function wt.CreateFontOptions(addon, textline, getData, defaultData, t)
 
 	--| Parameters
 
-	---@class fontOptionsData # defaultData
-	---@field path string Path to the font file relative to the WoW client directory<ul><li>***Note:*** The use of `/` as separator is recommended (Example: Interface/AddOns/AddonNameKey/Fonts/Font.ttf), otherwise use `\\`.</li><li>***Note:*** **File format:** Font files must be in TTF or OTF format.</li></ul>
-	---@field size number Font size
-	---@field alignment JustifyHorizontal Horizontal text alignment
-	---@field colors table<string, color>|textColorData_base List of named coloring options<ul><li>***Note:*** The default color of key "base" will be added if it's missing.</ul></li>
-
-		---@class textColorData_base
-		---@field base color
-
 	---Optional parameters
-	---@class fontManagement_options : settingsWidgetPanel_text
+	---@class fontManagement_parameters : settingsWidgetPanel_text
 	---@field colors? table<string, textColorInfo> Use this list of specifications to dictate what colors appear and how: their order and displayed name | ***Default:*** *none*<ul><li>***Note:*** If set, the default color of key "base" will be added if it's missing.</ul></li>
 	---@field dataManagement? settingsData_font Register the widgets to settings data management to be linked with the specified key under the specified category
 	---@field onChangeFont? function Function to call after the value of `panel.widgets.path` or `panel.widgets.size` was changed by the user or via settings data management before the base onChange handler is called built-in to the functionality of the settings panel template updating the position of `text`
@@ -4994,20 +4662,20 @@ end
 --[[ SETTINGS ]]
 
 ---Create a non-GUI settingsmanager widget instance
----@param t settingsmanager_options Optional parameters
+---@param t settingsmanager_parameters Optional parameters
 ---@return settingsmanager settingsmanager Reference to the new settingsmanager widget, utility functions and more wrapped in a widget table
 function wt.CreateSettingsmanager(t)
 
 	--| Parameters
 
 	---Optional parameters
-	---@class settingsmanager_options : settingsmanager_options_base, describableFrame, togglableObject, settingsCategoryData, settingsmanagerEvents, initializableOptionsContainer
+	---@class settingsmanager_parameters : settingsmanager_parameters_base, describableFrame, togglableObject, settingsCategoryData, settingsmanagerEvents, initializableOptionsContainer
 	---@field append? boolean When setting the name of the settings category page, append `t.name` after `addon` | ***Default:*** `true` if `t.name` ~= nil
 	---@field autoSave? boolean If `true`, automatically save the values of all widgets registered for settings data management under settings keys listed in `t.dataManagement.keys`, committing their data to storage via <code><i>WidgetToolbox</i>.SaveOptionsData(...)</code> | ***Default:*** `true` if `t.dataManagement.keys` ~= nil<ul><li>***Note:*** If `t.dataManagement.keys` is not set, the automatic load will not be executed even if this is set to `true`.</li></ul>
 	---@field autoLoad? boolean If `true`, automatically load all data to the widgets registered for settings data management under settings keys listed in `t.dataManagement.keys` from storage via <code><i>WidgetToolbox</i>.LoadOptionsData(...)</code> | ***Default:*** `true` if `t.dataManagement.keys` ~= nil<ul><li>***Note:*** If `t.dataManagement.keys` is not set, the automatic load will not be executed even if this is set to `true`.</li></ul>
 	---@field listeners? settingsmanager_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 
-		---@class settingsmanager_options_base : widget_options
+		---@class settingsmanager_parameters_base : widget_parameters
 		---@field register? boolean|settingsPage If `true`, register the new page to the Settings panel as a parent category or a subcategory of an already registered parent category if a reference to an existing settings category parent page provided | ***Default:*** `false`<ul><li>***Note:*** The page can be registered later via <code><i>WidgetToolbox</i>.RegisterSettingsPage(...)</code>.</li></ul>
 		---@field name? frameName ***Default:*** `addon`
 		---@field title? string Text to be shown as the title of the settings page | ***Default:*** [`GetAddOnMetadata(addon, "title")`](https://warcraft.wiki.gg/wiki/API_C_AddOns.GetAddOnMetadata)
@@ -5178,7 +4846,7 @@ end
 --[ Settings Page ]
 
 ---Create an new settings page and add it to the Options menu
----@param t? settingsPage_options Optional parameters
+---@param t? settingsPage_parameters Optional parameters
 ---@param ancestor? settingsmanager Reference to an already existing settings datamanager instance to turn into a settings page instead of creating a new instance to mutate (reusing its own already set parameters retaining their current values)
 ---@return settingsPage|settingsmanager page Table containing references to the settings canvas [Frame](https://warcraft.wiki.gg/wiki/UIOBJECT_Frame), category page and utility functions
 function wt.CreateSettingsPage(t, ancestor)
@@ -5186,7 +4854,7 @@ function wt.CreateSettingsPage(t, ancestor)
 	--| Parameters
 
 	---Optional parameters
-	---@class settingsPage_options : settingsmanager_options_base, describableFrame, settingsCategoryData, settingsmanagerEvents, initializableOptionsContainer
+	---@class settingsPage_parameters : settingsmanager_parameters_base, describableFrame, settingsCategoryData, settingsmanagerEvents, initializableOptionsContainer
 	---@field append? boolean When setting the name of the settings category page, append `t.name` after `addon` | ***Default:*** `true` if `t.name` ~= nil
 	---@field icon? string Path to the texture file to use as the icon of this settings page | ***Default:*** *the addon's logo specified in its TOC file with the "IconTexture" tag*
 	---@field titleIcon? boolean Append `t.icon` to the title of the button of the setting page in the AddOns list of the Settings window as well | ***Default:*** `true` if `t.register == true`
@@ -5343,16 +5011,16 @@ end
 
 ---Create an new settings category with a parent page, its child pages, and set up shared settings data management for them
 ---@param addon uiAddon The name of the addon's folder (the addon namespace, not its displayed title) or its loaded index
----@param parent settingsPage_options|settingsPage Settings page creation parameters to create, or reference to an existing *unregistered* settings page to set as the parent page for the new category<ul><li>***Note:*** If the provided parent candidate page is already registered (containing a `category` value), it will be dismissed and no new category will be created at all.</li></ul>
----@param pages? settingsPage_options[]|settingsPage[] List of settings page creation parameters to create, or references to an existing *unregistered* settings pages to add as subcategories under `parent`<ul><li>***Note:*** Already registered pages (which contain a `category` value) will be skipped and won't be included in the new category.</li></ul>
----@param t? settingsCategory_options Optional parameters
+---@param parent settingsPage_parameters|settingsPage Settings page creation parameters to create, or reference to an existing *unregistered* settings page to set as the parent page for the new category<ul><li>***Note:*** If the provided parent candidate page is already registered (containing a `category` value), it will be dismissed and no new category will be created at all.</li></ul>
+---@param pages? settingsPage_parameters[]|settingsPage[] List of settings page creation parameters to create, or references to an existing *unregistered* settings pages to add as subcategories under `parent`<ul><li>***Note:*** Already registered pages (which contain a `category` value) will be skipped and won't be included in the new category.</li></ul>
+---@param t? settingsCategory_parameters Optional parameters
 ---@return settingsCategory|nil category Table containing references to settings pages and utility functions or nil if the specified `parent` was invalid
 function wt.CreateSettingsCategory(addon, parent, pages, t)
 
 	--| Parameters
 
 	---Optional parameters
-	---@class settingsCategory_options
+	---@class settingsCategory_parameters
 	---@field onLoad? fun(user: boolean) Called after the data of the settings widgets linked to all pages of this settings category has been loaded from storage<p>@*param* `user` boolean — Marking whether the call is due to a user interaction or not</p>
 	---@field onDefaults? fun(user: boolean) Called after settings data handled by all pages of this settings category has been restored to default values (for example when the "All Settings" option is clicked in the dialogue opened by clicking on the "Restore Defaults" button)<p>@*param* `user` boolean — Marking whether the call is due to a user interaction or not</p>
 
@@ -5392,7 +5060,7 @@ end
 ---@param characterData CreateProfilemanager_param2 Reference to the character-specific SavedVariablesPerCharacter addon database where selected profiles are to be specified
 	--- - ***Note:*** An integer value will be created under the key `activeProfile` if it doesn't already exist in this table.
 ---@param defaultData CreateProfilemanager_param3 A static table containing all default settings values to be cloned when creating a new profile or resetting one
----@param t? profilemanager_options Optional parameters
+---@param t? profilemanager_parameters Optional parameters
 ---@return profilemanager|nil profilemanager Reference to the new profilemanager widget, utility functions and more wrapped in a widget table | ***Default:*** `nil`
 function wt.CreateProfilemanager(accountData, characterData, defaultData, t)
 
@@ -5425,7 +5093,7 @@ function wt.CreateProfilemanager(accountData, characterData, defaultData, t)
 	---| table
 
 	---Optional parameters
-	---@class profilemanager_options : widget_options
+	---@class profilemanager_parameters : widget_parameters
 	---@field category? string Category name to be used for identifying this group of profile data when modified in popups and chat messages | ***Default:*** `"Addon"`
 	---@field valueChecker? fun(key: number|string, value: any): boolean Helper function for validating values when checking profile data, returning `true` if the value is to be accepted as valid
 	---@field recoveryMap? table<string, recoveryData>|fun(tableToCheck: table, recoveredData: recoveredData): recoveryMap: table<string, recoveryData>|nil Static map or function returning a dynamically creatable map for removed but recoverable data
@@ -5652,7 +5320,7 @@ end
 ---@param defaultData CreateProfilemanager_param3 A static table containing all default settings values to be cloned when creating a new profile or resetting one
 ---@param settingsData CreateProfilesPage_param4 Reference to the SavedVariables or SavedVariablesPerCharacter table where settings specifications are to be stored and loaded from
 --- - ***Note:*** A boolean value will be created under the key `compactBackup` if it didn't already exist in this table.
----@param t? profilesPage_options Optional parameters
+---@param t? profilesPage_parameters Optional parameters
 ---@param ancestor? profilemanager Reference to an already existing profile datamanager instance to turn into a profile management settings page instead of creating a new instance to mutate (reusing its own already set parameters retaining their current values)
 ---@param lite? liteFlag If `false`, overrule Lite Mode and use full GUI functionality even when `WidgetToolsDB.lite` is `true` | ***Default:*** `true`
 ---@return profilemanager|profilesPage|nil profilesPage Table containing references to the settings page, settings widgets grouped in subtables and utility functions by category | ***Default:*** `nil`
@@ -5670,7 +5338,7 @@ function wt.CreateProfilesPage(accountData, characterData, defaultData, settings
 		---@field compactBackup boolean Whether to skip including additional white spaces to the backup string for more readability
 
 	---Optional parameters
-	---@class profilesPage_options : profilemanager_options, settingsmanager_options_base, settingsmanagerEvents
+	---@class profilesPage_parameters : profilemanager_parameters, settingsmanager_parameters_base, settingsmanagerEvents
 	---@field name? frameName ***Default:*** `"Profiles"`
 	---@field title? string Text to be shown as the title of the settings page | ***Default:*** `"Data Management"`
 	---@field description? string Text to be shown as the description below the title of the settings page | ***Default:*** *describing profiles & backup*
@@ -5814,14 +5482,14 @@ end
 --[[ ADDON ]]
 
 ---Create a non-GUI addonmanager instance providing extended utility on top of Blizzard's [C_AddOns](https://warcraft.wiki.gg/wiki/World_of_Warcraft_API#AddOns) & [C_AddOnProfiler](https://warcraft.wiki.gg/wiki/World_of_Warcraft_API#AddOnProfiler) API collections
----@param t? addonmanager_options Optional parameters
+---@param t? addonmanager_parameters Optional parameters
 ---@return addonmanager addonmanager Reference to the new addonmanager instance, utility functions and more wrapped in a construct table
 function wt.CreateAddonmanager(t)
 
 	--| Parameters
 
 	---Optional parameters
-	---@class addonmanager_options : widget_options
+	---@class addonmanager_parameters : widget_parameters
 	---@field addon? uiAddon If a valid addon namespace name (its folder name, not the displayed title) or its loaded index is provided, load the metadata for it into the new addonmanager immediately | ***Default:*** *no addon, empty addonmanager*
 	---@field changelog? { [table[]] : string[] } String arrays nested in subtables representing a version containing the raw changelog data, lines of text with formatting directives included<ul><li>***Note:*** The first line is expected to be the title containing the version number and/or the date of release.</li><li>***Note:*** Version tables are expected to be listed in ascending order by date of release (latest release last).</li><li>***Examples:***<ul><li>**Title formatting - version title:** `#V_`*Title text*`_#` (*it will appear as:* • Title text)</li><li>**Color formatting - highlighted text:** `#H_`*text to be colored*`_#` (*it will be colored white*)</li><li>**Color formatting - new updates:** `#N_`*text to be colored*`_#` (*it will be colored with:* #FF66EE66)</li><li>**Color formatting - fixes:** `#F_`*text to be colored*`_#` (*it will be colored with:* #FFEE4444)</li><li>**Color formatting - changes:** `#C_`*text to be colored*`_#` (*it will be colored with:* #FF8888EE)</li><li>**Color formatting - note:** `#O_`*text to be colored*`_#` (*it will be colored with:* #FFEEEE66)</li></ul></li></ul>
 	---@field listeners? addonmanager_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
@@ -5952,7 +5620,7 @@ function wt.CreateAddonmanager(t)
 		---@return string? # ***Default:*** `nil`
 		function _:GetChangelogHistory() end
 
-		--[ Rebind ]
+		--[ Redefine ]
 
 		---Change the addon managed by this widget
 		---***
@@ -5968,10 +5636,11 @@ function wt.CreateAddonmanager(t)
 		---   - **Color formatting - changes:** `#C_`*text to be colored*`_#` (*it will be colored with:* #FF8888EE)
 		---   - **Color formatting - note:** `#O_`*text to be colored*`_#` (*it will be colored with:* #FFEEEE66)</li></ul></li></ul>
 		---@param user? boolean If `true`, mark the call as being the result of a user interaction | ***Default:*** `false`
+		---@param lock boolean? If `true`, remove the ability to change the addon managed by this addonmanager | ***Default:*** `false`
 		---@param silent? boolean If `false`, invoke a "saved" event and call registered listeners | ***Default:*** `false`
 		---***
 		---@return boolean # `true` if the operation was successful
-		function _:SetAddon(addon, changelog, user, silent)
+		function _:SetAddon(addon, changelog, user, lock, silent)
 
 			---| Parameters
 
@@ -5998,7 +5667,7 @@ end
 --[ Settings Page ]
 
 ---Create and set up a new static settings page with read-only addon about info
----@param t? addonPage_options Optional parameters
+---@param t? addonPage_parameters Optional parameters
 ---@param ancestor? addonmanager Reference to an already existing addonmanager instance to turn into an addon about settings page instead of creating a new instance to mutate (reusing its own already set parameters retaining their current values)
 --- - ***Note:*** If an empty Addonmanager is provided with no addon set (even if `t.addon` is set), the settings page will not be created and `addonmanager` is returned.
 --- - ***Note:*** If the settings page is created, `addonmanager` will be turned to readn-only (along with the settings page), disabling its `SetAddon(...)` call.
@@ -6009,7 +5678,7 @@ function wt.CreateAddonPage(t, ancestor, lite)
 	--| Parameters
 
 	---Optional parameters
-	---@class addonPage_options : settingsmanager_options_base, addonmanager_options
+	---@class addonPage_parameters : settingsmanager_parameters_base, addonmanager_parameters
 	---@field description? string Text to be shown as the description below the title of the settings page | ***Default:*** [`GetAddOnNotes(addon)`](https://warcraft.wiki.gg/wiki/API_C_AddOns.GetAddOnNotes)
 	---@field static? boolean If `true`, disable the "Restore Defaults" & "Revert Changes" buttons | ***Default:*** `true`
 	---@field listeners? addonPage_listeners|addonmanager_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
@@ -6074,14 +5743,14 @@ end
 ---Create a non-GUI chatmanager instance and register a list of chat keywords and related commands for use
 ---@param keywords string[] List of addon-specific keywords to register to listen to when typed as slash commands
 --- - ***Note:*** A slash character (`/`) will appended before each keyword specified here during registration, it doesn't need to be included.
----@param t? chatmanager_options Optional parameters
+---@param t? chatmanager_parameters Optional parameters
 ---@return CreateChatmanager_return_chatmanager chatmanager ***Default:*** `nil`
 function wt.CreateChatmanager(keywords, t)
 
 	--| Parameters
 
 	---Optional parameters
-	---@class chatmanager_options : widget_options
+	---@class chatmanager_parameters : widget_parameters
 	---@field commands? chatCommandData[] Indexed table with the list of commands to register under the specified `keywords`
 	---@field addon? uiAddon|addonmanager Namespace name or manager widget of the addon to use as branding for printed chat messages
 	---@field colors? chatCommandColors Color palette used when printing out default-formatted chat messages
