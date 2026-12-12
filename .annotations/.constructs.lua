@@ -88,6 +88,7 @@ end
 
 --[[ CONSTRUCT ]]
 
+---@alias typename_construct "Construct"
 
 ---Create a basic construct instance
 ---@param t construct_parameters
@@ -110,7 +111,7 @@ function wt.CreateConstruct(t)
 			---@alias eventTag string
 
 			---@class construct_listener<T> : indexedEventHandler
-			---@field handler eventHandler<T> Handler function to register for call
+			---@field handler construct_handler<T> Handler function to register for call
 
 				---@class indexedEventHandler
 				---@field callIndex? eventHandlerCallIndex
@@ -119,7 +120,7 @@ function wt.CreateConstruct(t)
 					---@alias eventHandlerCallIndex integer?
 
 				---Called when a custom event is invoked
-				---@alias eventHandler<T> fun(self: T, ...: any)
+				---@alias construct_handler<T> fun(self: T, ...: any)
 
 			---@class construct_listener_renamed<T> : indexedEventHandler
 			---@field handler construct_handler_renamed<T> Handler function to register for call when a "renamed" event is invoked after `construct:SetName(...)` was called
@@ -140,10 +141,8 @@ function wt.CreateConstruct(t)
 		--[ Types ]
 
 		---Returns the type list of this widget
-		---@return { [typename_construct]: true, }
+		---@return table<typename, true>
 		function _:GetTypes() return {} end
-
-			---@alias typename_construct "Construct"
 
 		---Checks and returns if the type of this construct matches the name provided
 		---@param typename construct_IsType_typename WidgetTools typename to check if this instance is of this specific type
@@ -170,15 +169,12 @@ function wt.CreateConstruct(t)
 		function _:Invoke(event, ...) end
 
 		---Register a listener for a custom event to call the specified handler on trigger
+		---@generic T
+		---@param self T
 		---@param event eventTag Unique event identifier tag
-		---@param handler eventHandler Called when a custom event is invoked
+		---@param handler construct_handler<T> Called when a custom event is invoked
 		---@param callIndex? eventHandlerCallIndex Set when to call the handler function in the execution order | ***Default:*** *last position*
 		function _:AddListener(event, handler, callIndex) end
-
-		---Register a listener for an "assigned" event to call the specified handler on trigger
-		---@param handler construct_handler_assigned Called when an "assigned" event is invoked after `construct:SetProperty(...)` was called
-		---@param callIndex? eventHandlerCallIndex Set when to call the handler function in the execution order | ***Default:*** *last position*
-		function _:AddListener_assigned(handler, callIndex) end
 
 		--[ Name ]
 
@@ -191,6 +187,13 @@ function wt.CreateConstruct(t)
 		---@param silent boolean? If `false`, invoke a "renamed" event and call registered listeners | ***Default:*** `false`
 		function _:SetName(name, silent) end
 
+		---Register a listener for an "renamed" event to call the specified handler on trigger
+		---@generic T
+		---@param self T
+		---@param handler construct_handler_renamed<T> Called when an "renamed" event is invoked after `construct:SetName(...)` was called
+		---@param callIndex? eventHandlerCallIndex Set when to call the handler function in the execution order | ***Default:*** *last position*
+		function _:AddListener_renamed(handler, callIndex) end
+
 		--[ Properties ]
 
 		---Get the value of a custom instance property
@@ -202,11 +205,105 @@ function wt.CreateConstruct(t)
 		---@param value any
 		function _:SetProperty(property, value, silent) end
 
+		---Register a listener for an "assigned" event to call the specified handler on trigger
+		---@generic T
+		---@param self T
+		---@param handler construct_handler_assigned<T> Called when an "assigned" event is invoked after `construct:SetProperty(...)` was called
+		---@param callIndex? eventHandlerCallIndex Set when to call the handler function in the execution order | ***Default:*** *last position*
+		function _:AddListener_assigned(handler, callIndex) end
+
 	return _
 end
 
 
+--[[ CHAT COMMANDS ]]
+
+---@alias typename_chatmanager "Chatmanager"
+
+---Create a non-GUI chatmanager instance and register a list of chat keywords and related commands for use
+---@param keywords string[] List of addon-specific keywords to register to listen to when typed as slash commands
+--- - ***Note:*** A slash character (`/`) will appended before each keyword specified here during registration, it doesn't need to be included.
+---@param t? chatmanager_parameters Optional parameters
+---@return CreateChatmanager_return_chatmanager chatmanager ***Default:*** `nil`
+function wt.CreateChatmanager(keywords, t)
+
+	--| Parameters
+
+	---Optional parameters
+	---@class chatmanager_parameters : widget_parameters
+	---@field commands? chatCommandData[] Indexed table with the list of commands to register under the specified `keywords`
+	---@field addon? uiAddon|addonmanager Namespace name or manager widget of the addon to use as branding for printed chat messages
+	---@field colors? chatCommandColors Color palette used when printing out default-formatted chat messages
+	---@field defaultHandler? fun(commandManager: chatmanager, command: string, ...: string) Default handler function to call when an unrecognized command is typed, executed before a help command is triggered, listing all registered commands<p>@*param* `commandManager` commandManager ― Reference to the command manager</p><p>@*param* `command` string ― The unrecognized command typed after the keyword (separated by a space character)</p><p>@*param* `...` string Payload of the command typed, any words following the command name separated by spaces (split, returned unpacked)</p>
+	---@field onWelcome? function Called when the welcome message with keyword hints is printed out
+
+		---@class chatCommandData
+		---@field command string Name of the slash command word (no spaces) to recognize after the keyword (separated by a space character)
+		---@field description? string|fun(): string Note to append to the first specified keyword and `command` in this command's line in the list printed out via the help command(s)
+		---@field handler? fun(manager: chatmanager, ...: string): result: boolean|nil, ...: any Function to be called when the specific command was recognized after being typed into chat<p>@*param* `...` string ― Payload of the command typed, any words following the command name separated by spaces split and returned one by one</p><p>@*return* `result`? boolean|nil ― Call <code>[<i>value</i>].onSuccess</code> if `true` or <code>[<i>value</i>].onError</code> if `false` (not nil) after the operation | ***Default:*** `nil` *(no response)*</p><p>@*return* `...` any ― Leftover arguments to be passed over to response handler scripts</p>
+		---@field success? string|fun(...: any): string Response message (or a function returning the message string) to print out on success after<code>commands[<i>value</i>].handler</code> returns with `true`<p>@*param* `...` any ― Leftover arguments passed over by the handler script</p>
+		---@field error? string|fun(...: any): string Response message (or a function returning the message string) to print out on error after<code>commands[<i>value</i>].handler</code> returns with `false` (not nil)<p>@*param* `...` any ― Any leftover arguments passed over by the handler script</p>
+		---@field onSuccess? fun(manager: chatmanager, ...: any) Function to call after<code>commands[<i>value</i>].handler</code> returns with `true` to handle a successful result (after `success` is printed)<p>@*param* `manager` chatCommandManager ― Reference to this chat command manager</p><p>@*param* `...` any ― Any leftover arguments returned by the handler script will be passed over</p>
+		---@field onError? fun(manager: chatmanager, ...: any) Function to call after<code>commands[<i>value</i>].handler</code> returns with `false` (not nil) to handle a failed result (after `error` is printed)<p>@*param* `manager` chatCommandManager ― Reference to this chat command manager</p><p>@*param* `...` any ― Any leftover arguments returned by the handler script will be passed over</p>
+		---@field hidden? boolean Skip printing this command when listing out chat commands on help | ***Default:*** `false`<ul><li>***Note:*** If `onHelp` is specified, it will still be called even if the command is hidden.</li></ul>
+		---@field help? boolean If `true`, call `chatCommandManager.help()` on trigger | ***Default:*** `false`
+		---@field onHelp? function Function to call after a specified help command has been triggered or an invalid command is typed with the specified keywords
+
+		---@class chatCommandColors
+		---@field title? color Color for the addon title used for branding chat messages | ***Default:*** `YELLOW_FONT_COLOR`
+		---@field content? color Color for chat message contents appended after the title (used for success & error responses) | ***Default:*** `WHITE_FONT_COLOR`
+		---@field command? color Used to color the registered chat commands when they are being listed | ***Default:*** `LIGHTBLUE_FONT_COLOR`
+		---@field description? color Used to color the description of registered chat commands when they are being listed | ***Default:*** `LIGHTGRAY_FONT_COLOR`
+
+	--| Returns
+
+	---***Default:*** `nil`
+	---@alias CreateChatmanager_return_chatmanager chatmanager|nil
+
+		---`Chatmanager` WidgetTools construct instance table
+		---@class chatmanager : construct
+		local _ = {}
+
+		---comment
+		---@return string
+		function _.GetKeywords() return "" end
+
+		---Set the command list of this chatmanager
+		---@param commands chatCommandData[] Array of commands to register under the chat keyword managed by this chatmanager
+		function _:SetCommands(commands) end
+
+		---Print out a formatted chat message
+		---@param message string Message content
+		---@param title? string Title to start the message with | ***Default:*** *(addon title)*<ul><li>***Note:*** If "IconTexture" is specified in the TOC file of `addon`, a logo will also be included at the start of the message.</li></ul>
+		---@param contentColor? chatCommandColorNames|color ***Default:*** `"content"`
+		---@param titleColor? chatCommandColorNames|color ***Default:*** `"title"`
+		function _:Print(message, title, titleColor, contentColor) end
+
+			---@alias chatCommandColorNames
+			---| "title"
+			---| "content"
+			---| "command"
+			---| "description"
+
+		--Print a welcome message with a hint about chat keywords
+		function _:Welcome() end
+
+		--Trigger a help command, listing all registered chat commands with their specified descriptions, calling their onHelp handlers
+		function _:Help() end
+
+		---Find and a specific command by its name and call its handler script
+		---***
+		---@param command string Name of the slash command word (no spaces)
+		---@param ... any Any further arguments are used as the payload of the command, passed over to its handler
+		---***
+		---@return boolean # Whether the command was found and the handler called successfully
+		function _:Trigger(command, ...) return false end
+end
+
+
 --[[ WIDGET ]]
+
+---@alias typename_widget "Widget"
 
 ---Create a basic non-GUI parentable widget instance with typename, event callback, child widget, enabled state and dependency management logic
 ---@param t? widget_parameters Optional parameters
@@ -250,13 +347,13 @@ function wt.CreateWidget(t)
 			---@field handler widget_handler_enabled<T> Handler function to register for call when an "enabled" event is invoked after `widget:SetEnabled(...)` was called
 
 				---Called when an "enabled" event is invoked after `widget:SetEnabled(...)` was called
-				---@alias widget_handler_enabled<T> fun(self: T, state: widget_handler_enabled_state, user: widget_handler_enabled_user)
+				---@alias widget_handler_enabled<T> fun(self: T, state: widget_handler_enabled_state, user: event_userAction)
 
 					---`true` if the widget is enabled
 					---@alias widget_handler_enabled_state boolean
 
 					---`true` if the event was flagged as invoked by an action taken by the user
-					---@alias widget_handler_enabled_user boolean
+					---@alias event_userAction boolean
 
 			---@class widget_listener_parent<T> : indexedEventHandler
 			---@field handler widget_handler_parent<T> Handler function to register for call when a "parent" event is invoked after `widget:SetParent(...)` was called
@@ -273,27 +370,6 @@ function wt.CreateWidget(t)
 	--| Returns
 
 	local _ = {} ---@class widget : construct
-
-		--[ Types ]
-
-		---Returns the type list of this widget
-		---@return { [typename_construct]: true, [typename_widget]: true, }
-		function _:GetTypes() return {} end
-
-			---@alias typename_widget "Widget"
-
-		--[ Events ]
-
-		---Register a listener for a custom event to call the specified handler on trigger
-		---@param event eventTag Unique event identifier tag
-		---@param handler widget_handler Called when a custom event is invoked
-		---@param callIndex? eventHandlerCallIndex Set when to call the handler function in the execution order | ***Default:*** *last position*
-		function _:AddListener(event, handler, callIndex) end
-
-		---Register a listener for an "enabled" event to call the specified handler on trigger
-		---@param handler widget_handler_enabled Called when an "enabled" event is invoked after `widget:SetEnabled(...)` was called
-		---@param callIndex? eventHandlerCallIndex Set when to call the handler function in the execution order | ***Default:*** *last position*
-		function _:AddListener_enabled(handler, callIndex) end
 
 		--[ Hierarchy ]
 
@@ -392,6 +468,13 @@ function wt.CreateWidget(t)
 			---@alias widget_setEnabled_param_silent boolean?
 		end
 
+		---Register a listener for an "enabled" event to call the specified handler on trigger
+		---@generic T
+		---@param self T
+		---@param handler widget_handler_enabled<T> Called when an "enabled" event is invoked after `widget:SetEnabled(...)` was called
+		---@param callIndex? eventHandlerCallIndex Set when to call the handler function in the execution order | ***Default:*** *last position*
+		function _:AddListener_enabled(handler, callIndex) end
+
 		--| Dependencies
 
 		---Add a new dependency tying the enabled state of the widget to specified dependency based on the specified rules
@@ -412,6 +495,8 @@ end
 
 
 --[[ LIST ]]
+
+---@alias typename_list "List"
 
 ---Create a non-GUI list widget instance managing an ordered array of member items, assigning, creating, deactivating & reactivating child widgets of a specific type
 ---@param t? list_parameters Optional parameters
@@ -443,40 +528,40 @@ function wt.CreateList(t)
 			--- 	```
 			---@alias listItem_parameters table<integer, construct_parameters>
 
+			---@class list_listeners<T> : widget_listeners<T>
+			---@field redefined? list_listener_recounted<T>[] Ordered list of functions to call when an "redefined" event is invoked after `list:Redefine(...)` was called
+			---@field recounted? list_listener_recounted<T>[] Ordered list of functions to call when an "recounted" event is invoked after `list:Recount(...)` was called
+			---@field added? list_listener_added<T>[] Ordered list of functions to call when an "added" event is invoked after a child widget got list membership
+			---@field removed? list_listener_removed<T>[] Ordered list of functions to call when a "removed" event is invoked after a child widget lost list membership
+			---@field updated? list_listener_updated<T>[] Ordered list of functions to call when an "updated" event is invoked after `list:Update(...)` was called
+
+				---@class list_listener_redefined<T> : indexedEventHandler
+				---@field handler list_handler_recounted<T> Handler function to register for call when an "redefined" event is invoked after `list:Redefine(...)` was called
+
+					---@alias list_handler_redefined<T> fun(self: T, typename: typename)
+
+				---@class list_listener_recounted<T> : indexedEventHandler
+				---@field handler list_handler_recounted<T> Handler function to register for call when an "recounted" event is invoked after `list:Recount(...)` was called
+
+					---@alias list_handler_recounted<T> fun(self: T, count: integer, limited: boolean)
+
+				---@class list_listener_added<T> : indexedEventHandler
+				---@field handler list_handler_added<T> Handler function to register for call when an "added" event is invoked after a child widget got list membership
+
+					---@alias list_handler_added<T> fun(self: T, item: widget)
+
+				---@class list_listener_removed<T> : indexedEventHandler
+				---@field handler list_handler_removed<T> Handler function to register for call when a "removed" event is invoked after a child widget lost list membership
+
+					---@alias list_handler_removed<T> fun(self: T, item: widget)
+
+				---@class list_listener_updated<T> : indexedEventHandler
+				---@field handler list_handler_updated<T> Handler function to register for call when an "updated" event is invoked after `list:Update(...)` was called
+
+					---@alias list_handler_updated<T> fun(self: T)
+
 		---@class list_parameters_dynamic
 		---@field count? integer Number of items to have in the list | ***Default:*** *no limit*
-
-		---@class list_listeners<T> : widget_listeners<T>
-		---@field redefined? list_listener_recounted<T>[] Ordered list of functions to call when an "redefined" event is invoked after `list:Redefine(...)` was called
-		---@field recounted? list_listener_recounted<T>[] Ordered list of functions to call when an "recounted" event is invoked after `list:Recount(...)` was called
-		---@field added? list_listener_added<T>[] Ordered list of functions to call when an "added" event is invoked after a child widget got list membership
-		---@field removed? list_listener_removed<T>[] Ordered list of functions to call when a "removed" event is invoked after a child widget lost list membership
-		---@field updated? list_listener_updated<T>[] Ordered list of functions to call when an "updated" event is invoked after `list:Update(...)` was called
-
-			---@class list_listener_redefined<T> : indexedEventHandler
-			---@field handler list_handler_recounted<T> Handler function to register for call when an "redefined" event is invoked after `list:Redefine(...)` was called
-
-				---@alias list_handler_redefined<T> fun(self: T, typename: typename)
-
-			---@class list_listener_recounted<T> : indexedEventHandler
-			---@field handler list_handler_recounted<T> Handler function to register for call when an "recounted" event is invoked after `list:Recount(...)` was called
-
-				---@alias list_handler_recounted<T> fun(self: T, count: integer, limited: boolean)
-
-			---@class list_listener_added<T> : indexedEventHandler
-			---@field handler list_handler_added<T> Handler function to register for call when an "added" event is invoked after a child widget got list membership
-
-				---@alias list_handler_added<T> fun(self: T, item: widget)
-
-			---@class list_listener_removed<T> : indexedEventHandler
-			---@field handler list_handler_removed<T> Handler function to register for call when a "removed" event is invoked after a child widget lost list membership
-
-				---@alias list_handler_removed<T> fun(self: T, item: widget)
-
-			---@class list_listener_updated<T> : indexedEventHandler
-			---@field handler list_handler_updated<T> Handler function to register for call when an "updated" event is invoked after `list:Update(...)` was called
-
-				---@alias list_handler_updated<T> fun(self: T)
 
 	--| Returns
 
@@ -505,14 +590,6 @@ function wt.CreateList(t)
 		---@param silent? boolean If `false`, invoke "updated" and "added" events and call registered listeners | ***Default:*** `false`
 		function _:Update(parameters, silent) end
 
-		--[ Types ]
-
-		---Returns the type list of this widget
-		---@return { [typename_construct]: true, [typename_widget]: true, [typename_list]: true, }
-		function _:GetTypes() return {} end
-
-			---@alias typename_list "List"
-
 		--[ Events ]
 
 		--ADD events
@@ -522,6 +599,10 @@ end
 
 
 --[[ CONTAINER ]]
+
+---@alias typename_container "Container"
+
+---@alias typename_customContainer "CustomContainer"
 
 ---Create a basic GUI container instance
 ---@param t? container_parameters Optional parameters
@@ -567,17 +648,6 @@ function wt.CreateContainer(t, lite)
 
 		---@class guiFrame
 		---@field frame Frame Widget GUI parent frame
-
-		--[ Types ]
-
-		---Returns the type list of this widget
-		---@return { [typename_construct]: true, [typename_widget]: true, [typename_container]: true, }
-		function _:GetTypes() return {} end
-
-			---@alias typename_container "Container"
-
-		--[ Events ]
-
 
 	return _
 end
@@ -644,23 +714,14 @@ function wt.CreateCustomContainer(t, lite)
 
 	---@class customContainer : container
 	---@field frame Frame|BackdropTemplate Widget GUI customizable parent frame with BackdropTemplate
-	local __ = {}
-
-		--[ Types ]
-
-		---Returns the type list of this widget
-		---@return { [typename_construct]: true, [typename_widget]: true, [typename_customContainer]: true, }
-		function __:GetTypes() return {} end
-
-			---@alias typename_customContainer "CustomContainer"
-
-		--[ Events ]
-
+	local _ = {}
 
 	return _
 end
 
 --[ Panel ]
+
+---@alias typename_panel "Panel"
 
 ---Create a GUI container panel instance with customized panel UI
 ---@param t? panel_parameters Optional parameters
@@ -744,30 +805,13 @@ function wt.CreatePanel(t, ancestor, lite)
 	---@field description? FontString Reference to the description textline appearing in the panel
 	local _ = {}
 
-	--[ Types ]
-
-	---Returns the type list of this widget
-	---@return { [typename_construct]: true, [typename_widget]: true, [typename_panel]: true, }
-	function _:GetTypes() return {} end
-
-		---@alias typename_panel "Panel"
-
-	--[ Events ]
-
-	---@class panel_addListener : widget_addListener
-	---@field [string] fun(handler: panel_handler, callIndex?: integer) Register a listener for a custom widget event
-	local addListener = {}
-
-		---Register a listener for an "enabled" widget event
-		---@param handler panel_handler_enabled Handler function to call on trigger
-		---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
-		function _:AddListener_enabled(handler, callIndex) end
-
 	return _
 end
 
 
 --[[ ACTION ]]
+
+---@alias typename_action "Action"
 
 ---Create a non-GUI action widget instance with custom trigger logic
 ---@param t? action_parameters Optional parameters
@@ -778,7 +822,7 @@ function wt.CreateAction(t, ancestor)
 
 	---Optional parameters
 	---@class action_parameters : widget_parameters
-	---@field action? fun(self: action, user?: boolean) Function to call when the action is triggered<p>@*param* `self` action — Reference to the widget table</p><p>@*param* `user`? boolean — Marking whether the call is due to a user interaction or not | ***Default:*** `false`</p>
+	---@field action? action_callback Function to call when the action is triggered
 	---@field listeners? action_listeners<action> Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 
 		---@class action_listeners<T> : widget_listeners<T>
@@ -788,7 +832,13 @@ function wt.CreateAction(t, ancestor)
 			---@field handler action_handler_triggered<T> Handler function to register for call when a "triggered" event is invoked after `action:Trigger(...)` was called
 
 				---Called when a "triggered" event is invoked after `action:Trigger(...)` was called<p>@*param* `self` ― Reference to the widget table</p><p>@*param* `user` ― `true` if the event was flagged as invoked by an action taken by the user</p>
-				---@alias action_handler_triggered<T> fun(self: T, user: boolean)
+				---@alias action_handler_triggered<T> fun(self: T, user: event_userAction)
+
+		---Function to call when the action is triggered
+		---@alias action_callback fun(user: userAction_optional)
+
+			---Marking whether the call is due to a user interaction or not | ***Default:*** `false`
+			---@alias userAction_optional boolean?
 
 	--| Returns
 
@@ -801,38 +851,13 @@ function wt.CreateAction(t, ancestor)
 		function _:Trigger(user, silent) end
 
 		---Set the function to call on trigger
-		---@param call action_setAction_param1
-		function _:SetAction(call)
-
-			--| Parameters
-
-			---Function to call when the action is triggered<p>@*param* `self` — Reference to the widget table</p><p>@*param* `user` — Marking whether the call is due to a user interaction or not | ***Default:*** `false`</p>
-			---@alias action_setAction_param1 fun(self: action, user?: boolean)
-		end
-
-		--[ Types ]
-
-		---Returns the type list of this widget
-		---@return { [typename_construct]: true, [typename_widget]: true, [typename_action]: true, }
-		function _:GetTypes() return {} end
-
-			---@alias typename_action "Action"
-
-		--[ Events ]
-
-		---Register a listener for a custom event to call the specified handler on trigger
-		---@param event eventTag Unique event identifier tag
-		---@param handler action_handler Called when a custom event is invoked
-		---@param callIndex? eventHandlerCallIndex Set when to call the handler function in the execution order | ***Default:*** *last position*
-		function _:AddListener(event, handler, callIndex) end
-
-		---Register a listener for an "enabled" event to call the specified handler on trigger
-		---@param handler action_handler_enabled Called when an "enabled" event is invoked after `action:SetEnabled(...)` was called
-		---@param callIndex? eventHandlerCallIndex Set when to call the handler function in the execution order | ***Default:*** *last position*
-		function _:AddListener_enabled(handler, callIndex) end
+		---@param call action_callback Function to call when the action is triggered
+		function _:SetAction(call) end
 
 		---Register a listener for a "triggered" event to call the specified handler on trigger
-		---@param handler action_handler_triggered Called when a "triggered" event is invoked after `action:trigger(...)` was called
+		---@generic T
+		---@param self T
+		---@param handler action_handler_triggered<T> Called when a "triggered" event is invoked after `action:Trigger(...)` was called
 		---@param callIndex? eventHandlerCallIndex Set when to call the handler function in the execution order | ***Default:*** *last position*
 		function _:AddListener_triggered(handler, callIndex) end
 
@@ -840,6 +865,10 @@ function wt.CreateAction(t, ancestor)
 end
 
 --[ Button ]
+
+---@alias typename_button "Button"
+
+---@alias typename_customButton "CustomButton"
 
 ---Create a Blizzard button GUI frame instance with enhanced widget functionality
 ---@param t? actionButton_parameters Optional parameters
@@ -857,7 +886,6 @@ function wt.CreateButton(t, ancestor, lite)
 	---@field width? nonNegativeNumber ***Default:*** `80`
 	---@field height? nonNegativeNumber ***Default:*** `22`
 	---@field font? labelFontOptions_highlight
-	---@field action? fun(self: actionButton, user?: boolean) Function to call when the action is triggered<p>@*param* `self` actionButton — Reference to the widget table</p><p>@*param* `user`? boolean — Marking whether the call is due to a user interaction or not | ***Default:*** `false`</p>
 	---@field listeners? action_listeners<actionButton> Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 	---@field events? scriptHandlers_Button
 
@@ -881,42 +909,13 @@ function wt.CreateButton(t, ancestor, lite)
 	---@field template Button
 	local _ = {}
 
-		--[ Types ]
-
-		---Returns the type list of this widget
-		---@return { [typename_construct]: true, [typename_widget]: true, [typename_action]: true, [typename_button]: true, }
-		function _:GetTypes() return {} end
-
-			---@alias typename_button "Button"
-
-		--[ Events ]
-
-		---Register a listener for a custom event to call the specified handler on trigger
-		---@param event eventTag Unique event identifier tag
-		---@param handler button_handler Called when a custom event is invoked
-		---@param callIndex? eventHandlerCallIndex Set when to call the handler function in the execution order | ***Default:*** *last position*
-		function _:AddListener(event, handler, callIndex) end
-
-		---Register a listener for an "enabled" event to call the specified handler on trigger
-		---@param handler button_handler_enabled Called when an "enabled" event is invoked after `button:SetEnabled(...)` was called
-		---@param callIndex? eventHandlerCallIndex Set when to call the handler function in the execution order | ***Default:*** *last position*
-		function _:AddListener_enabled(handler, callIndex) end
-
-		---Register a listener for a "triggered" event to call the specified handler on trigger
-		---@param handler button_handler_triggered Called when a "triggered" event is invoked after `button:trigger(...)` was called
-		---@param callIndex? eventHandlerCallIndex Set when to call the handler function in the execution order | ***Default:*** *last position*
-		function _:AddListener_triggered(handler, callIndex) end
-
-		--[ Action ]
-
 		---Set the function to call on trigger
+		---@generic T
+		---@param self T
 		---@param call button_setAction_param1
 		function _:SetAction(call)
 
 			--| Parameters
-
-			---Function to call when the action is triggered<p>@*param* `self` — Reference to the widget table</p><p>@*param* `user` — Marking whether the call is due to a user interaction or not | ***Default:*** `false`</p>
-			---@alias button_setAction_param1 fun(self: actionButton, user?: boolean)
 		end
 
 	return _
@@ -934,7 +933,6 @@ function wt.CreateCustomButton(t, ancestor, lite)
 	---Optional parameters
 	---@class customButton_parameters : actionButton_parameters, customizableObject
 	---@field font? labelFontOptions_small_highlight Table of the [FontObject](https://warcraft.wiki.gg/wiki/UIOBJECT_Font#List_of_Font_Objects) object names to be used for the label | ***Default:*** *small default Blizzard UI fonts*<ul><li>***Note:*** A new font object (or a modified copy of an existing one) can be created via <code><i>WidgetToolbox</i>.CreateFont(...)</code> (even within this table definition).</li></ul>
-	---@field action? fun(self: customButton, user?: boolean) Function to call when the action is triggered<p>@*param* `self` customButton — Reference to the widget table</p><p>@*param* `user`? boolean — Marking whether the call is due to a user interaction or not | ***Default:*** `false`</p>
 	---@field listeners? action_listeners<customButton> Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 
 		---@class customizableObject
@@ -953,49 +951,13 @@ function wt.CreateCustomButton(t, ancestor, lite)
 	---@field template Button|BackdropTemplate
 	local _ = {}
 
-		--[ Types ]
-
-		---Returns the type list of this widget
-		---@return { [typename_construct]: true, [typename_widget]: true, [typename_action]: true, [typename_button]: true, [typename_customButton]: true, }
-		function _:GetTypes() return {} end
-
-			---@alias typename_customButton "CustomButton"
-
-		--[ Events ]
-
-		---Register a listener for a custom event to call the specified handler on trigger
-		---@param event eventTag Unique event identifier tag
-		---@param handler customButton_handler Called when a custom event is invoked
-		---@param callIndex? eventHandlerCallIndex Set when to call the handler function in the execution order | ***Default:*** *last position*
-		function _:AddListener(event, handler, callIndex) end
-
-		---Register a listener for an "enabled" event to call the specified handler on trigger
-		---@param handler customButton_handler_enabled Called when an "enabled" event is invoked after `button:SetEnabled(...)` was called
-		---@param callIndex? eventHandlerCallIndex Set when to call the handler function in the execution order | ***Default:*** *last position*
-		function _:AddListener_enabled(handler, callIndex) end
-
-		---Register a listener for a "triggered" event to call the specified handler on trigger
-		---@param handler customButton_handler_triggered Called when a "triggered" event is invoked after `button:trigger(...)` was called
-		---@param callIndex? eventHandlerCallIndex Set when to call the handler function in the execution order | ***Default:*** *last position*
-		function _:AddListener_triggered(handler, callIndex) end
-
-		--[ Action ]
-
-		---Set the function to call on trigger
-		---@param call customButton_setAction_param1
-		function _:SetAction(call)
-
-			--| Parameters
-
-			---Function to call when the action is triggered<p>@*param* `self` — Reference to the widget table</p><p>@*param* `user` — Marking whether the call is due to a user interaction or not | ***Default:*** `false`</p>
-			---@alias customButton_setAction_param1 fun(self: customButton, user?: boolean)
-		end
-
 	return _
 end
 
 
 --[[ DATAMANAGER ]]
+
+---@alias typename_datamanager "Datamanager"
 
 ---Create a non-GUI datamanager widget instance with generic data management logic
 ---@param t? datamanager_parameters Optional parameters
@@ -1040,7 +1002,7 @@ function wt.CreateDatamanager(t)
 			---@field handler datamanager_handler_changed<T, V> Handler function to register for call when a "changed" event is invoked after `datamanager:SetValue(...)` was called
 
 				---Called when a "changed" event is invoked after `datamanager:SetValue(...)` was called<p>@*param* `self` ― Reference to the binary widget</p><p>@*param* `value` ― Current value of the widget</p><p>@*param* `user` ― `true` if the event was flagged as invoked by an action taken by the user</p>
-				---@alias datamanager_handler_changed<T, V> fun(self: T, value: V, user: boolean)
+				---@alias datamanager_handler_changed<T, V> fun(self: T, value: V, user: event_userAction)
 
 			---@class datamanager_listener_loaded<T> : indexedEventHandler
 			---@field handler datamanager_handler_loaded<T> Handler function to register for call when an "loaded" event is invoked after `datamanager:Load(...)` was called
@@ -1058,42 +1020,6 @@ function wt.CreateDatamanager(t)
 
 	---@class datamanager : widget --REPLACE with generic datamanager<V> to support value-typed overloads and prevent function signature definition duplication
 	local _ = {}
-
-		--[ Types ]
-
-		---Returns the type list of this widget
-		---@return { [typename_construct]: true, [typename_widget]: true, [typename_datamanager]: true, }
-		function _:GetTypes() return {} end
-
-			---@alias typename_datamanager "Datamanager"
-
-		--[ Events ]
-
-		---Register a listener for a custom event to call the specified handler on trigger
-		---@param event eventTag Unique event identifier tag
-		---@param handler datamanager_handler Called when a custom event is invoked
-		---@param callIndex? eventHandlerCallIndex Set when to call the handler function in the execution order | ***Default:*** *last position*
-		function _:AddListener(event, handler, callIndex) end
-
-		---Register a listener for an "enabled" event to call the specified handler on trigger
-		---@param handler datamanager_handler_enabled Called when an "enabled" event is invoked after `datamanager:SetEnabled(...)` was called
-		---@param callIndex? eventHandlerCallIndex Set when to call the handler function in the execution order | ***Default:*** *last position*
-		function _:AddListener_enabled(handler, callIndex) end
-
-		---Register a listener for a "changed" widget event to call the specified handler on trigger
-		---@param handler datamanager_handler_changed Called when a "changed" event is invoked after `datamanager:SetValue(...)` was called
-		---@param callIndex? eventHandlerCallIndex Set when to call the handler function in the execution order | ***Default:*** *last position*
-		function _:AddListener_changed(handler, callIndex) end
-
-		---Register a listener for a "loaded" widget event to call the specified handler on trigger
-		---@param handler datamanager_handler_loaded Called when an "loaded" event is invoked after the data of this widget has been loaded from storage
-		---@param callIndex? eventHandlerCallIndex Set when to call the handler function in the execution order | ***Default:*** *last position*
-		function _:AddListener_loaded(handler, callIndex) end
-
-		---Register a listener for a "saved" widget event to call the specified handler on trigger
-		---@param handler datamanager_handler_saved Called when an "saved" event is invoked after the data of this widget has been saved to storage
-		---@param callIndex? eventHandlerCallIndex Set when to call the handler function in the execution order | ***Default:*** *last position*
-		function _:AddListener_saved(handler, callIndex) end
 
 		--[ Value ]
 
@@ -1120,6 +1046,13 @@ function wt.CreateDatamanager(t)
 		---@param user? boolean If `true`, mark the call as being the result of a user interaction | ***Default:*** `false`
 		---@param silent? boolean If `false`, invoke a "changed" event and call registered listeners | ***Default:*** `false`
 		function _:SetValue(value, handleChanges, user, silent) end
+
+		---Register a listener for a "changed" widget event to call the specified handler on trigger
+		---@generic T
+		---@param self T
+		---@param handler datamanager_handler_changed<T> Called when a "changed" event is invoked after `datamanager:SetValue(...)` was called
+		---@param callIndex? eventHandlerCallIndex Set when to call the handler function in the execution order | ***Default:*** *last position*
+		function _:AddListener_changed(handler, callIndex) end
 
 		--| Default
 
@@ -1164,11 +1097,27 @@ function wt.CreateDatamanager(t)
 		---@param instantSave boolean? ***Default:*** `true`
 		function _:SetInstantSave(instantSave) end
 
+		---Register a listener for a "loaded" widget event to call the specified handler on trigger
+		---@generic T
+		---@param self T
+		---@param handler datamanager_handler_loaded<T> Called when an "loaded" event is invoked after the data of this widget has been loaded from storage
+		---@param callIndex? eventHandlerCallIndex Set when to call the handler function in the execution order | ***Default:*** *last position*
+		function _:AddListener_loaded(handler, callIndex) end
+
+		---Register a listener for a "saved" widget event to call the specified handler on trigger
+		---@generic T
+		---@param self T
+		---@param handler datamanager_handler_saved<T> Called when an "saved" event is invoked after the data of this widget has been saved to storage
+		---@param callIndex? eventHandlerCallIndex Set when to call the handler function in the execution order | ***Default:*** *last position*
+		function _:AddListener_saved(handler, callIndex) end
+
 	return _
 end
 
 
 --[[ BINARY ]]
+
+---@alias typename_binary "Binary"
 
 ---Create a non-GUI binary datamanager widget instance with boolean data management logic
 ---@param t? binary_parameters Optional parameters
@@ -1201,26 +1150,7 @@ function wt.CreateBinary(t)
 	---@class binary : datamanager
 	local _ = {}
 
-		--[ Types ]
-
-		---Returns the type list of this widget
-		---@return { [typename_construct]: true, [typename_widget]: true, [typename_datamanager]: true, [typename_binary]: true, }
-		function _:GetTypes() return {} end
-
-			---@alias typename_binary "Binary"
-
 		--[ Events ]
-
-		---Register a listener for a custom event to call the specified handler on trigger
-		---@param event eventTag Unique event identifier tag
-		---@param handler binary_handler Called when a custom event is invoked
-		---@param callIndex? eventHandlerCallIndex Set when to call the handler function in the execution order | ***Default:*** *last position*
-		function _:AddListener(event, handler, callIndex) end
-
-		---Register a listener for an "enabled" event to call the specified handler on trigger
-		---@param handler binary_handler_enabled Called when an "enabled" event is invoked after `binary:SetEnabled(...)` was called
-		---@param callIndex? eventHandlerCallIndex Set when to call the handler function in the execution order | ***Default:*** *last position*
-		function _:AddListener_enabled(handler, callIndex) end
 
 		---Register a listener for a "loaded" widget event to call the specified handler on trigger
 		---@param handler binary_handler_loaded Called when an "loaded" event is invoked after the data of this widget has been loaded from storage
@@ -1317,6 +1247,12 @@ end
 
 --[ Toggle Button]
 
+---@alias typename_checkbox "Checkbox"
+
+---@alias typename_classicCheckbox "ClassicCheckbox"
+
+---@alias typename_radiobutton "Radiobutton"
+
 ---Create a Blizzard checkbox GUI frame instance with enhanced widget functionality
 ---@param t? checkbox_parameters Optional parameters
 ---@param ancestor? binary Reference to an already existing binary datamanager instance to turn into a checkbox instead of creating a new instance to mutate (reusing its own already set parameters retaining their current values)
@@ -1362,26 +1298,7 @@ function wt.CreateCheckbox(t, ancestor, lite)
 		---@class SettingsCheckbox : CheckButton
 		---@field HoverBackground Frame
 
-		--[ Types ]
-
-		---Returns the type list of this widget
-		---@return { [typename_construct]: true, [typename_widget]: true, [typename_datamanager]: true, [typename_binary]: true, [typename_checkbox]: true, }
-		function _:GetTypes() return {} end
-
-			---@alias typename_checkbox "Checkbox"
-
 		--[ Events ]
-
-		---Register a listener for a custom event to call the specified handler on trigger
-		---@param event eventTag Unique event identifier tag
-		---@param handler datamanager_handler Called when a custom event is invoked
-		---@param callIndex? eventHandlerCallIndex Set when to call the handler function in the execution order | ***Default:*** *last position*
-		function _:AddListener(event, handler, callIndex) end
-
-		---Register a listener for an "enabled" event to call the specified handler on trigger
-		---@param handler checkbox_handler_enabled Called when an "enabled" event is invoked after `checkbox:SetEnabled(...)` was called
-		---@param callIndex? eventHandlerCallIndex Set when to call the handler function in the execution order | ***Default:*** *last position*
-		function _:AddListener_enabled(handler, callIndex) end
 
 		---Register a listener for a "loaded" widget event to call the specified handler on trigger
 		---@param handler checkbox_handler_loaded Called when an "loaded" event is invoked after the data of this widget has been loaded from storage
@@ -1422,14 +1339,6 @@ function wt.CreateClassicCheckbox(t, ancestor, lite)
 	---@field addListener classicCheckbox_addListener Hook a handler function as a listener for a widget event
 	local _ = {}
 
-		--[ Types ]
-
-		---Returns the type list of this widget
-		---@return { [typename_construct]: true, [typename_widget]: true, [typename_datamanager]: true, [typename_binary]: true, [typename_classicCheckbox]: true, }
-		function _:GetTypes() return {} end
-
-			---@alias typename_classicCheckbox "ClassicCheckbox"
-
 		--[ Events ]
 
 			---Register a listener for a "loaded" widget event
@@ -1446,11 +1355,6 @@ function wt.CreateClassicCheckbox(t, ancestor, lite)
 			---@param handler classicCheckbox_handler_changed Handler function to call on trigger
 			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
 			function _:AddListener_changed(handler, callIndex) end
-
-			---Register a listener for an "enabled" widget event
-			---@param handler classicCheckbox_handler_enabled Handler function to call on trigger
-			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
-			function _:AddListener_enabled(handler, callIndex) end
 
 	return _
 end
@@ -1494,8 +1398,6 @@ function wt.CreateRadiobutton(t, ancestor, lite)
 		---@return { [typename_construct]: true, [typename_widget]: true, [typename_datamanager]: true, [typename_binary]: true, [typename_radiobutton]: true, }
 		function _:GetTypes() return {} end
 
-			---@alias typename_radiobutton "Radiobutton"
-
 		--[ Events ]
 
 		---@class radiobutton_addListener : binary_addListener
@@ -1517,19 +1419,26 @@ function wt.CreateRadiobutton(t, ancestor, lite)
 			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
 			function _:AddListener_changed(handler, callIndex) end
 
-			---Register a listener for an "enabled" widget event
-			---@param handler radiobutton_handler_enabled Handler function to call on trigger
-			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
-			function _:AddListener_enabled(handler, callIndex) end
-
 	return _
 end
 
 
 --[[ SELECTION ]]
 
+---@alias typename_selectionmanager "Selectionmanager"
+
+---@alias typename_anchorSelectionmanager "AnchorSelectionmanager"
+
+---@alias typename_verticalitySelectionmanager "VerticalitySelectionmanager"
+
+---@alias typename_horizontalitySelectionmanager "HorizontalitySelectionmanager"
+
+---@alias typename_strataSelectionmanager "StrataSelectionmanager"
+
+---@alias typename_fontSelectionmanager "FontSelectionmanager"
+
 ---Create a non-GUI selection datamanager widget instance (managing a set of binary datamanager child widgets) with integer (selection index) data management logic
----@param t? selectionmanager_parameters Optional parameters
+---@param t? selectionmanager_parameters_base Optional parameters
 ---@return selectionmanager selectionmanager Reference to the new selectionmanager widget, utility functions and more wrapped in a widget table
 function wt.CreateSelectionmanager(t)
 
@@ -1549,42 +1458,34 @@ function wt.CreateSelectionmanager(t)
 	--| Parameters
 
 	---Optional parameters
-	---@class selectionmanager_parameters : list_parameters, datamanager_parameters, selectionmanager_parameters_base
-	---@field items? string[]|integer List of names of all selectable options, or their count for sets of unnamed items | ***Default:*** `0` *(no items)*
-	---@field value? selectionmanager_value The index of the item to be set as selected during initialization | ***Default:*** `t.data.reader()` or `t.default` if invalid or `1` if `t.clearable` is `false`
-	---@field default? selectionmanager_value_default Default value of the widget | ***Default:*** `nil` *(no selection)* if `t.clearable` is `true` or `1` if not
-	---@field reader? selectionmanager_reader
-	---@field writer? selectionmanager_writer
-	---@field listeners? selectionmanager_listeners<selectionmanager, selectionmanager_value> Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
+	---@class selectionmanager_parameters : selectionmanager_parameters_base, list_parameters
+	---@field clearable? boolean If `true`, the value of the selection should be clearable and allowed to be set to nil | ***Default:*** `false`
 
-		---@class selectionmanager_parameters_base
-		---@field clearable? boolean If `true`, the value of the selection should be clearable and allowed to be set to nil | ***Default:*** `false`
+		---@class selectionmanager_parameters_base : datamanager_parameters
+		---@field items? string[]|integer List of names of all selectable options, or their count for sets of unnamed items | ***Default:*** `0` *(no items)*
+		---@field value? selectionmanager_value The index of the item to be set as selected during initialization | ***Default:*** `t.data.reader()` or `t.default` if invalid or `1` if `t.clearable` is `false`
+		---@field default? selectionmanager_value_default Default value of the widget | ***Default:*** `nil` *(no selection)* if `t.clearable` is `true` or `1` if not
+		---@field reader? selectionmanager_reader
+		---@field writer? selectionmanager_writer
+		---@field listeners? selectionmanager_listeners<selectionmanager, selectionmanager_value> Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 
-		---@alias selectionmanager_value integer|nil
+			---@alias selectionmanager_value integer|nil
 
-		---`nil` *(no selection)* if `t.clearable` is `true` or `1` if not
-		---@alias selectionmanager_value_default selectionmanager_value?
+			---`nil` *(no selection)* if `t.clearable` is `true` or `1` if not
+			---@alias selectionmanager_value_default selectionmanager_value?
 
-		---Utility called to read the data from storage (and convert, evaluate or modify it as needed)<p>@*return* `data` — ***Default:*** `nil` *(no selection)* if `t.clearable` is `true` or `1` if not</p>
-		---@alias selectionmanager_reader fun(): data: selectionmanager_value_default
+			---Utility called to read the data from storage (and convert, evaluate or modify it as needed)<p>@*return* `data` — ***Default:*** `nil` *(no selection)* if `t.clearable` is `true` or `1` if not</p>
+			---@alias selectionmanager_reader fun(): data: selectionmanager_value_default
 
-		---Utility called to write the data to storage (and convert, evaluate or modify it as needed)<p>@*param* `data` — ***Default:*** `nil` *(no selection)* if `t.clearable` is `true` or `1` if not</p>
-		---@alias selectionmanager_writer fun(data: selectionmanager_value_default)
+			---Utility called to write the data to storage (and convert, evaluate or modify it as needed)<p>@*param* `data` — ***Default:*** `nil` *(no selection)* if `t.clearable` is `true` or `1` if not</p>
+			---@alias selectionmanager_writer fun(data: selectionmanager_value_default)
 
-		---@class selectionmanager_listeners<T, V> : datamanager_listeners<T, V>, list_listeners<T>
+			---@class selectionmanager_listeners<T, V> : datamanager_listeners<T, V>, list_listeners<T>
 
 	--| Returns
 
 	---@class selectionmanager : datamanager, list
 	local _ = {}
-
-		--[ Types ]
-
-		---Returns the type list of this widget
-		---@return { [typename_construct]: true, [typename_widget]: true, [typename_datamanager]: true, [typename_selectionmanager]: true, }
-		function _:GetTypes() return {} end
-
-			---@alias typename_selectionmanager "Selectionmanager"
 
 		--[ Events ]
 
@@ -1612,11 +1513,6 @@ function wt.CreateSelectionmanager(t)
 			---@param handler selectonmanager_handler_added Handler function to call on trigger
 			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
 			function _:AddListener_added(handler, callIndex) end
-
-			---Register a listener for an "enabled" widget event
-			---@param handler selectonmanager_handler_enabled Handler function to call on trigger
-			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
-			function _:AddListener_enabled(handler, callIndex) end
 
 		--[ Items ]
 
@@ -1691,7 +1587,7 @@ function wt.CreateAnchorSelectionmanager(t)
 		local function writer(data) end ---@cast writer +?
 
 	---Optional parameters
-	---@class anchorSelector_parameters : datamanager_parameters, selectionmanager_parameters_base
+	---@class anchorSelector_parameters : datamanager_parameters, selectionmanager_parameters
 	---@field listeners? anchorSelector_listeners|datamanager_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 	---@field getData? fun(): value: integer|anchorSelectorValueTypes|nil Utility called to read the data from storage (and convert, evaluate or modify it as needed)<p>@*return* `value` integer|AnchorPoint|JustifyH|JustifyV|FrameStrata|nil — The index or the value of the item to be set as selected ***Default:*** `nil` *(no selection)*</p>
 	---@field saveData? fun(value?: anchorSelectorValueTypes) Utility called to write the data to storage (and convert, evaluate or modify it as needed)<p>@*param* `value`? AnchorPoint|JustifyH|JustifyV|FrameStrata</p>
@@ -1728,32 +1624,12 @@ function wt.CreateAnchorSelectionmanager(t)
 			---@field handler anchorSelector_handler_changed Handler function to register for call
 
 				---@alias anchorSelector_handler_changed
-				---| fun(self: anchorSelectionmanager, selected?: FramePoint|JustifyHorizontal|JustifyVertical|FrameStrata, user: boolean) Called when an "changed" event is invoked after `anchorSelector:SetSelected(...)` was called or an option was clicked or cleared<p>@*param* `self` anchorSelector ― Reference to the selectionmanager widget</p><p>@*param* `selected` AnchorPoint|JustifyH|JustifyV|FrameStrata ― The currently selected value</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
-
-			---@class anchorSelector_listener_enabled : indexedEventHandler
-			---@field handler anchorSelector_handler_enabled Handler function to register for call
-
-				---@alias anchorSelector_handler_enabled
-				---| fun(self: anchorSelectionmanager, state: boolean, user: boolean) Called when an "enabled" event is invoked after `anchorSelector:SetEnabled(...)` was called<p>@*param* `self` anchorSelector ― Reference to the selectionmanager widget</p><p>@*param* `state` boolean ― `true` if the widget is enabled</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
-
-			---@class anchorSelector_listener : indexedEventHandler
-			---@field handler anchorSelector_handler Handler function to register for call
-
-				---@alias anchorSelector_handler
-				---| fun(self: anchorSelectionmanager, ...: any) Called when a custom event is invoked<p>@*param* `self` anchorSelector ― Reference to the widget table</p><p>@*param* `...` any — Any leftover arguments</p>
+				---| fun(self: anchorSelectionmanager, selected?: FramePoint|JustifyHorizontal|JustifyVertical|FrameStrata, user: event_userAction) Called when an "changed" event is invoked after `anchorSelector:SetSelected(...)` was called or an option was clicked or cleared<p>@*param* `self` anchorSelector ― Reference to the selectionmanager widget</p><p>@*param* `selected` AnchorPoint|JustifyH|JustifyV|FrameStrata ― The currently selected value</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
 
 	--| Returns
 
 	---@class anchorSelectionmanager : selectionmanager
 	local _ = {}
-
-		--[ Types ]
-
-		---Returns the type list of this widget
-		---@return { [typename_construct]: true, [typename_widget]: true, [typename_datamanager]: true, [typename_anchorSelectionmanager]: true, }
-		function _:GetTypes() return {} end
-
-			---@alias typename_anchorSelectionmanager "AnchorSelectionmanager"
 
 		--[ Events ]
 
@@ -1771,11 +1647,6 @@ function wt.CreateAnchorSelectionmanager(t)
 			---@param handler anchorSelector_handler_changed Handler function to call on trigger
 			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
 			function _:AddListener_changed(handler, callIndex) end
-
-			---Register a listener for an "enabled" widget event
-			---@param handler anchorSelector_handler_enabled Handler function to call on trigger
-			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
-			function _:AddListener_enabled(handler, callIndex) end
 
 		--[ Data ]
 
@@ -1840,7 +1711,7 @@ function wt.CreateVerticalitySelectionmanager(t)
 		local function writer(data) end ---@cast writer +?
 
 	---Optional parameters
-	---@class verticalitySelector_parameters : datamanager_parameters, selectionmanager_parameters_base
+	---@class verticalitySelector_parameters : datamanager_parameters, selectionmanager_parameters
 	---@field listeners? verticalitySelector_listeners|datamanager_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 	---@field getData? fun(): value: integer|verticalitySelectorValueTypes|nil Utility called to read the data from storage (and convert, evaluate or modify it as needed)<p>@*return* `value` integer|AnchorPoint|JustifyH|JustifyV|FrameStrata|nil — The index or the value of the item to be set as selected ***Default:*** `nil` *(no selection)*</p>
 	---@field saveData? fun(value?: verticalitySelectorValueTypes) Utility called to write the data to storage (and convert, evaluate or modify it as needed)<p>@*param* `value`? AnchorPoint|JustifyH|JustifyV|FrameStrata</p>
@@ -1877,33 +1748,13 @@ function wt.CreateVerticalitySelectionmanager(t)
 			---@field handler verticalitySelector_handler_changed Handler function to register for call
 
 				---@alias verticalitySelector_handler_changed
-				---| fun(self: verticalitySelectionmanager, selected?: FramePoint|JustifyHorizontal|JustifyVertical|FrameStrata, user: boolean) Called when an "changed" event is invoked after `verticalitySelector:SetSelected(...)` was called or an option was clicked or cleared<p>@*param* `self` verticalitySelector ― Reference to the selectionmanager widget</p><p>@*param* `selected` AnchorPoint|JustifyH|JustifyV|FrameStrata ― The currently selected value</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
-
-			---@class verticalitySelector_listener_enabled : indexedEventHandler
-			---@field handler verticalitySelector_handler_enabled Handler function to register for call
-
-				---@alias verticalitySelector_handler_enabled
-				---| fun(self: verticalitySelectionmanager, state: boolean, user: boolean) Called when an "enabled" event is invoked after `verticalitySelector:SetEnabled(...)` was called<p>@*param* `self` verticalitySelector ― Reference to the selectionmanager widget</p><p>@*param* `state` boolean ― `true` if the widget is enabled</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
-
-			---@class verticalitySelector_listener : indexedEventHandler
-			---@field handler verticalitySelector_handler Handler function to register for call
-
-				---@alias verticalitySelector_handler
-				---| fun(self: verticalitySelectionmanager, ...: any) Called when a custom event is invoked<p>@*param* `self` verticalitySelector ― Reference to the widget table</p><p>@*param* `...` any — Any leftover arguments</p>
+				---| fun(self: verticalitySelectionmanager, selected?: FramePoint|JustifyHorizontal|JustifyVertical|FrameStrata, user: event_userAction) Called when an "changed" event is invoked after `verticalitySelector:SetSelected(...)` was called or an option was clicked or cleared<p>@*param* `self` verticalitySelector ― Reference to the selectionmanager widget</p><p>@*param* `selected` AnchorPoint|JustifyH|JustifyV|FrameStrata ― The currently selected value</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
 
 	--| Returns
 
 	---@class verticalitySelectionmanager : datamanager
 	---@field items selectionBinary[]
 	local _ = {}
-
-		--[ Types ]
-
-		---Returns the type list of this widget
-		---@return { [typename_construct]: true, [typename_widget]: true, [typename_datamanager]: true, [typename_verticalitySelectionmanager]: true, }
-		function _:GetTypes() return {} end
-
-			---@alias typename_verticalitySelectionmanager "VerticalitySelectionmanager"
 
 		--[ Events ]
 
@@ -1921,11 +1772,6 @@ function wt.CreateVerticalitySelectionmanager(t)
 			---@param handler verticalitySelector_handler_changed Handler function to call on trigger
 			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
 			function _:AddListener_changed(handler, callIndex) end
-
-			---Register a listener for an "enabled" widget event
-			---@param handler verticalitySelector_handler_enabled Handler function to call on trigger
-			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
-			function _:AddListener_enabled(handler, callIndex) end
 
 		--[ Data ]
 
@@ -1990,7 +1836,7 @@ function wt.CreateHorizontalitySelectionmanager(t)
 		local function writer(data) end ---@cast writer +?
 
 	---Optional parameters
-	---@class horizontalitySelector_parameters : datamanager_parameters, selectionmanager_parameters_base
+	---@class horizontalitySelector_parameters : datamanager_parameters, selectionmanager_parameters
 	---@field listeners? horizontalitySelector_listeners|datamanager_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 	---@field getData? fun(): value: integer|horizontalitySelectorValueTypes|nil Utility called to read the data from storage (and convert, evaluate or modify it as needed)<p>@*return* `value` integer|AnchorPoint|JustifyH|JustifyV|FrameStrata|nil — The index or the value of the item to be set as selected ***Default:*** `nil` *(no selection)*</p>
 	---@field saveData? fun(value?: horizontalitySelectorValueTypes) Utility called to write the data to storage (and convert, evaluate or modify it as needed)<p>@*param* `value`? AnchorPoint|JustifyH|JustifyV|FrameStrata</p>
@@ -2027,33 +1873,13 @@ function wt.CreateHorizontalitySelectionmanager(t)
 			---@field handler horizontalitySelector_handler_changed Handler function to register for call
 
 				---@alias horizontalitySelector_handler_changed
-				---| fun(self: horizontalitySelectionmanager, selected?: FramePoint|JustifyHorizontal|JustifyVertical|FrameStrata, user: boolean) Called when an "changed" event is invoked after `horizontalitySelector:SetSelected(...)` was called or an option was clicked or cleared<p>@*param* `self` horizontalitySelector ― Reference to the selectionmanager widget</p><p>@*param* `selected` AnchorPoint|JustifyH|JustifyV|FrameStrata ― The currently selected value</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
-
-			---@class horizontalitySelector_listener_enabled : indexedEventHandler
-			---@field handler horizontalitySelector_handler_enabled Handler function to register for call
-
-				---@alias horizontalitySelector_handler_enabled
-				---| fun(self: horizontalitySelectionmanager, state: boolean, user: boolean) Called when an "enabled" event is invoked after `horizontalitySelector:SetEnabled(...)` was called<p>@*param* `self` horizontalitySelector ― Reference to the selectionmanager widget</p><p>@*param* `state` boolean ― `true` if the widget is enabled</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
-
-			---@class horizontalitySelector_listener : indexedEventHandler
-			---@field handler horizontalitySelector_handler Handler function to register for call
-
-				---@alias horizontalitySelector_handler
-				---| fun(self: horizontalitySelectionmanager, ...: any) Called when a custom event is invoked<p>@*param* `self` horizontalitySelector ― Reference to the widget table</p><p>@*param* `...` any — Any leftover arguments</p>
+				---| fun(self: horizontalitySelectionmanager, selected?: FramePoint|JustifyHorizontal|JustifyVertical|FrameStrata, user: event_userAction) Called when an "changed" event is invoked after `horizontalitySelector:SetSelected(...)` was called or an option was clicked or cleared<p>@*param* `self` horizontalitySelector ― Reference to the selectionmanager widget</p><p>@*param* `selected` AnchorPoint|JustifyH|JustifyV|FrameStrata ― The currently selected value</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
 
 	--| Returns
 
 	---@class horizontalitySelectionmanager : datamanager
 	---@field items selectionBinary[]
 	local _ = {}
-
-		--[ Types ]
-
-		---Returns the type list of this widget
-		---@return { [typename_construct]: true, [typename_widget]: true, [typename_datamanager]: true, [typename_horizontalitySelectionmanager]: true, }
-		function _:GetTypes() return {} end
-
-			---@alias typename_horizontalitySelectionmanager "HorizontalitySelectionmanager"
 
 		--[ Events ]
 
@@ -2071,11 +1897,6 @@ function wt.CreateHorizontalitySelectionmanager(t)
 			---@param handler horizontalitySelector_handler_changed Handler function to call on trigger
 			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
 			function _:AddListener_changed(handler, callIndex) end
-
-			---Register a listener for an "enabled" widget event
-			---@param handler horizontalitySelector_handler_enabled Handler function to call on trigger
-			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
-			function _:AddListener_enabled(handler, callIndex) end
 
 		--[ Data ]
 
@@ -2140,7 +1961,7 @@ function wt.CreateStrataSelectionmanager(t)
 		local function writer(data) end ---@cast writer +?
 
 	---Optional parameters
-	---@class strataSelector_parameters : datamanager_parameters, selectionmanager_parameters_base
+	---@class strataSelector_parameters : datamanager_parameters, selectionmanager_parameters
 	---@field listeners? strataSelector_listeners|datamanager_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 	---@field getData? fun(): value: integer|strataSelectorValueTypes|nil Utility called to read the data from storage (and convert, evaluate or modify it as needed)<p>@*return* `value` integer|AnchorPoint|JustifyH|JustifyV|FrameStrata|nil — The index or the value of the item to be set as selected ***Default:*** `nil` *(no selection)*</p>
 	---@field saveData? fun(value?: strataSelectorValueTypes) Utility called to write the data to storage (and convert, evaluate or modify it as needed)<p>@*param* `value`? AnchorPoint|JustifyH|JustifyV|FrameStrata</p>
@@ -2179,31 +2000,11 @@ function wt.CreateStrataSelectionmanager(t)
 				---@alias strataSelector_handler_changed
 				---| fun(self: strataSelectionmanager, selected?: FramePoint|JustifyHorizontal|JustifyVertical|FrameStrata, user: boolean) Called when an "changed" event is invoked after `strataSelector:SetSelected(...)` was called or an option was clicked or cleared<p>@*param* `self` strataSelector ― Reference to the selectionmanager widget</p><p>@*param* `selected` AnchorPoint|JustifyH|JustifyV|FrameStrata ― The currently selected value</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
 
-			---@class strataSelector_listener_enabled : indexedEventHandler
-			---@field handler strataSelector_handler_enabled Handler function to register for call
-
-				---@alias strataSelector_handler_enabled
-				---| fun(self: strataSelectionmanager, state: boolean, user: boolean) Called when an "enabled" event is invoked after `strataSelector:SetEnabled(...)` was called<p>@*param* `self` strataSelector ― Reference to the selectionmanager widget</p><p>@*param* `state` boolean ― `true` if the widget is enabled</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
-
-			---@class strataSelector_listener : indexedEventHandler
-			---@field handler strataSelector_handler Handler function to register for call
-
-				---@alias strataSelector_handler
-				---| fun(self: strataSelectionmanager, ...: any) Called when a custom event is invoked<p>@*param* `self` strataSelector ― Reference to the widget table</p><p>@*param* `...` any — Any leftover arguments</p>
-
 	--| Returns
 
 	---@class strataSelectionmanager : datamanager
 	---@field items selectionBinary[]
 	local _ = {}
-
-		--[ Types ]
-
-		---Returns the type list of this widget
-		---@return { [typename_construct]: true, [typename_widget]: true, [typename_datamanager]: true, [typename_strataSelectionmanager]: true, }
-		function _:GetTypes() return {} end
-
-			---@alias typename_strataSelectionmanager "StrataSelectionmanager"
 
 		--[ Events ]
 
@@ -2221,11 +2022,6 @@ function wt.CreateStrataSelectionmanager(t)
 			---@param handler strataSelector_handler_changed Handler function to call on trigger
 			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
 			function _:AddListener_changed(handler, callIndex) end
-
-			---Register a listener for an "enabled" widget event
-			---@param handler strataSelector_handler_enabled Handler function to call on trigger
-			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
-			function _:AddListener_enabled(handler, callIndex) end
 
 		--[ Data ]
 
@@ -2290,7 +2086,7 @@ function wt.CreateFontSelectionmanager(t)
 		local function writer(data) end ---@cast writer +?
 
 	---Optional parameters
-	---@class fontSelector_parameters : datamanager_parameters, selectionmanager_parameters_base
+	---@class fontSelector_parameters : datamanager_parameters, selectionmanager_parameters
 	---@field listeners? fontSelector_listeners|datamanager_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 	---@field getData? fun(): value: integer|fontSelectorValueTypes|nil Utility called to read the data from storage (and convert, evaluate or modify it as needed)<p>@*return* `value` integer|AnchorPoint|JustifyH|JustifyV|FrameStrata|nil — The index or the value of the item to be set as selected ***Default:*** `nil` *(no selection)*</p>
 	---@field saveData? fun(value?: fontSelectorValueTypes) Utility called to write the data to storage (and convert, evaluate or modify it as needed)<p>@*param* `value`? AnchorPoint|JustifyH|JustifyV|FrameStrata</p>
@@ -2329,31 +2125,11 @@ function wt.CreateFontSelectionmanager(t)
 				---@alias fontSelector_handler_changed
 				---| fun(self: fontSelectionmanager, selected?: FramePoint|JustifyHorizontal|JustifyVertical|FrameStrata, user: boolean) Called when an "changed" event is invoked after `fontSelector:SetSelected(...)` was called or an option was clicked or cleared<p>@*param* `self` fontSelector ― Reference to the selectionmanager widget</p><p>@*param* `selected` AnchorPoint|JustifyH|JustifyV|FrameStrata ― The currently selected value</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
 
-			---@class fontSelector_listener_enabled : indexedEventHandler
-			---@field handler fontSelector_handler_enabled Handler function to register for call
-
-				---@alias fontSelector_handler_enabled
-				---| fun(self: fontSelectionmanager, state: boolean, user: boolean) Called when an "enabled" event is invoked after `fontSelector:SetEnabled(...)` was called<p>@*param* `self` fontSelector ― Reference to the selectionmanager widget</p><p>@*param* `state` boolean ― `true` if the widget is enabled</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
-
-			---@class fontSelector_listener : indexedEventHandler
-			---@field handler fontSelector_handler Handler function to register for call
-
-				---@alias fontSelector_handler
-				---| fun(self: fontSelectionmanager, ...: any) Called when a custom event is invoked<p>@*param* `self` fontSelector ― Reference to the widget table</p><p>@*param* `...` any — Any leftover arguments</p>
-
 	--| Returns
 
 	---@class fontSelectionmanager : datamanager
 	---@field items selectionBinary[]
 	local _ = {}
-
-		--[ Types ]
-
-		---Returns the type list of this widget
-		---@return { [typename_construct]: true, [typename_widget]: true, [typename_datamanager]: true, [typename_fontSelectionmanager]: true, }
-		function _:GetTypes() return {} end
-
-			---@alias typename_fontSelectionmanager "FontSelectionmanager"
 
 		--[ Events ]
 
@@ -2371,11 +2147,6 @@ function wt.CreateFontSelectionmanager(t)
 			---@param handler fontSelector_handler_changed Handler function to call on trigger
 			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
 			function _:AddListener_changed(handler, callIndex) end
-
-			---Register a listener for an "enabled" widget event
-			---@param handler fontSelector_handler_enabled Handler function to call on trigger
-			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
-			function _:AddListener_enabled(handler, callIndex) end
 
 		--[ Data ]
 
@@ -2424,6 +2195,12 @@ end
 
 --[ Selector ]
 
+---@alias typename_selector "Selector"
+
+---@alias typename_dropdownSelector "DropdownSelector"
+
+---@alias typename_specialRadiogroup "SpecialRadiogroup"
+
 ---Create a radio button selector GUI frame instance to pick one out of multiple options with enhanced widget functionality
 ---@param t? selector_parameters Optional parameters
 ---@param ancestor? selectionmanager Reference to an already existing selectionmanager instance to turn into a selector instead of creating a new instance to mutate (reusing its own already set parameters retaining their current values)
@@ -2434,13 +2211,13 @@ function wt.CreateSelector(t, ancestor, lite)
 	--| Parameters
 
 	---Optional parameters
-	---@class selector_parameters : selectionmanager_parameters, selectorFrame_parameters, selector_parameters_base
+	---@class selector_parameters : selectionmanager_parameters_base, selectorFrame_parameters, selector_parameters_base
 	---@field width? nonNegativeNumber The height is dynamically set to fit all items (and the title if set), the width may be specified | ***Default:*** *dynamically set to fit all columns of items* or `t.label` and 180 or 0 *(whichever is greater)*<ul><li>***Note:*** The width of each individual item will be set to `t.width` if `t.columns` is 1 and `t.width` is specified.</li></ul>
 	---@field items? string[]|integer List of names of all selectable options to be shown as the label of the toggle button representing the item within the selector container frame (if `t.labels` is `true`) or their count for sets of unnamed items | ***Default:*** `0`
 	---@field tooltips? itemTooltipTextData[] List of textlines to be added to the tooltip of the item displayed when mousing over the toggle button
 	---@field columns? integer Arrange the newly created widget items in a grid with the specified number of columns instead of a vertical list | ***Default:*** `1`
 	---@field labels? boolean Whether or not to add the labels to the right of each newly created widget item | ***Default:*** `true`
-	---@field listeners? selector_listeners|selectionmanager_listeners|datamanager_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
+	---@field listeners? selectionmanager_listeners<selector, selectionmanager_value> Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 
 		---@class selectorFrame_parameters : labeledChildFrame, tooltipDescribableWidget, arrangeableFrame, positionableFrame, visibleFrame, eventFrame
 		---@field name? frameName ***Default:*** `"Selector"`
@@ -2490,18 +2267,6 @@ function wt.CreateSelector(t, ancestor, lite)
 				---@alias selector_handler_added
 				---| fun(self: selector, binary: binary|selectionBinary) Called when a new binary item is added to the selector via `selector:UpdateItems(...)`<p>@*param* `self` selector ― Reference to the selector widget</p><p>@*param* `binary` binary|selectorBinary ― Reference to the binary widget added to the selector</p>
 
-			---@class selector_listener_enabled : indexedEventHandler
-			---@field handler selector_handler_enabled Handler function to register for call
-
-				---@alias selector_handler_enabled
-				---| fun(self: selector, state: boolean, user: boolean) Called when an "enabled" event is invoked after `selector:SetEnabled(...)` was called<p>@*param* `self` selector ― Reference to the selector widget</p><p>@*param* `state` boolean ― `true` if the widget is enabled</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
-
-			---@class selector_listener : indexedEventHandler
-			---@field handler selector_handler Handler function to register for call
-
-				---@alias selector_handler
-				---| fun(self: selector, ...: any) Called when a custom event is invoked<p>@*param* `self` selector ― Reference to the widget table</p><p>@*param* `...` any — Any leftover arguments</p>
-
 	--| Returns
 
 	---@class selector : selectionmanager, guiFrame
@@ -2528,7 +2293,6 @@ function wt.CreateSelector(t, ancestor, lite)
 		---@return { [typename_construct]: true, [typename_widget]: true, [typename_datamanager]: true, [typename_selectionmanager]: true, [typename_selector]: true, }
 		function _:GetTypes() return {} end
 
-			---@alias typename_selector "Selector"
 
 		--[ Events ]
 
@@ -2560,11 +2324,6 @@ function wt.CreateSelector(t, ancestor, lite)
 			---@param handler selector_handler_added Handler function to call on trigger
 			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
 			function _:AddListener_added(handler, callIndex) end
-
-			---Register a listener for an "enabled" widget event
-			---@param handler selector_handler_enabled Handler function to call on trigger
-			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
-			function _:AddListener_enabled(handler, callIndex) end
 
 	return _
 end
@@ -2631,18 +2390,6 @@ function wt.CreateDropdownSelector(t, ancestor, lite)
 				---@alias dropdownSelector_handler_added
 				---| fun(self: dropdownSelector, binary: binary|selectionBinary) Called when a new binary item is added to the dropdownSelector via `dropdownSelector:UpdateItems(...)`<p>@*param* `self` dropdownSelector ― Reference to the dropdownSelector widget</p><p>@*param* `binary` binary|selectorBinary ― Reference to the binary widget added to the dropdownSelector</p>
 
-			---@class dropdownSelector_listener_enabled : indexedEventHandler
-			---@field handler dropdownSelector_handler_enabled Handler function to register for call
-
-				---@alias dropdownSelector_handler_enabled
-				---| fun(self: dropdownSelector, state: boolean, user: boolean) Called when an "enabled" event is invoked after `dropdownSelector:SetEnabled(...)` was called<p>@*param* `self` dropdownSelector ― Reference to the dropdownSelector widget</p><p>@*param* `state` boolean ― `true` if the widget is enabled</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
-
-			---@class dropdownSelector_listener : indexedEventHandler
-			---@field handler dropdownSelector_handler Handler function to register for call
-
-				---@alias dropdownSelector_handler
-				---| fun(self: dropdownSelector, ...: any) Called when a custom event is invoked<p>@*param* `self` dropdownSelector ― Reference to the widget table</p><p>@*param* `...` any — Any leftover arguments</p>
-
 	--| Returns
 
 	---@class dropdownSelector : selector
@@ -2662,16 +2409,8 @@ function wt.CreateDropdownSelector(t, ancestor, lite)
 		function _:SetText(text, silent) end
 
 		---Toggle the dropdown menu
-		---@param state? boolean ***Default:*** `not selector.list:IsVisible()`
-		function _.toggleMenu(state) end
-
-		--[ Types ]
-
-		---Returns the type list of this widget
-		---@return { [typename_construct]: true, [typename_widget]: true, [typename_datamanager]: true, [typename_selectionmanager]: true, [typename_selector]: true, [typename_dropdownSelector]: true, }
-		function _:GetTypes() return {} end
-
-			---@alias typename_dropdownSelector "DropdownSelector"
+		---@param state? boolean ***Default:*** `not dropdownSelector.list:IsVisible()`
+		function _.ToggleMenu(state) end
 
 		--[ Events ]
 
@@ -2703,11 +2442,6 @@ function wt.CreateDropdownSelector(t, ancestor, lite)
 			---@param handler dropdownSelector_handler_added Handler function to call on trigger
 			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
 			function _:AddListener_added(handler, callIndex) end
-
-			---Register a listener for an "enabled" widget event
-			---@param handler dropdownSelector_handler_enabled Handler function to call on trigger
-			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
-			function _:AddListener_enabled(handler, callIndex) end
 
 	return _
 end
@@ -2756,18 +2490,6 @@ function wt.CreateSpecialRadiogroup(itemset, t, ancestor, lite)
 				---@alias specialRadiogroup_handler_changed
 				---| fun(self: specialSelector, selected?: FramePoint|JustifyHorizontal|JustifyVertical|FrameStrata, user: boolean) Called when an "changed" event is invoked after `specialRadiogroup:SetSelected(...)` was called or an option was clicked or cleared<p>@*param* `self` specialSelector ― Reference to the selectionmanager widget</p><p>@*param* `selected` AnchorPoint|JustifyH|JustifyV|FrameStrata ― The currently selected value</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
 
-			---@class specialRadiogroup_listener_enabled : indexedEventHandler
-			---@field handler specialRadiogroup_handler_enabled Handler function to register for call
-
-				---@alias specialRadiogroup_handler_enabled
-				---| fun(self: specialSelector, state: boolean, user: boolean) Called when an "enabled" event is invoked after `specialRadiogroup:SetEnabled(...)` was called<p>@*param* `self` specialSelector ― Reference to the selectionmanager widget</p><p>@*param* `state` boolean ― `true` if the widget is enabled</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
-
-			---@class specialRadiogroup_listener : indexedEventHandler
-			---@field handler specialRadiogroup_handler Handler function to register for call
-
-				---@alias specialRadiogroup_handler
-				---| fun(self: specialSelector, ...: any) Called when a custom event is invoked<p>@*param* `self` specialSelector ― Reference to the widget table</p><p>@*param* `...` any — Any leftover arguments</p>
-
 	--| Returns
 
 	---@class specialRadiogroup : specialSelector, guiFrame
@@ -2775,14 +2497,6 @@ function wt.CreateSpecialRadiogroup(itemset, t, ancestor, lite)
 	---@field items selectorRadiobutton[] The list of radio button widgets linked together in this selector
 	---@field addListener specialRadiogroup_addListener Hook a handler function as a listener for a widget event
 	local _ = {}
-
-		--[ Types ]
-
-		---Returns the type list of this widget
-		---@return { [typename_construct]: true, [typename_widget]: true, [typename_datamanager]: true, [typename_specialSelector]: true, [typename_specialRadiogroup]: true, }
-		function _:GetTypes() return {} end
-
-			---@alias typename_specialRadiogroup "SpecialRadiogroup"
 
 		--[ Events ]
 
@@ -2805,16 +2519,13 @@ function wt.CreateSpecialRadiogroup(itemset, t, ancestor, lite)
 			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
 			function _:AddListener_changed(handler, callIndex) end
 
-			---Register a listener for an "enabled" widget event
-			---@param handler specialRadiogroup_handler_enabled Handler function to call on trigger
-			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
-			function _:AddListener_enabled(handler, callIndex) end
-
 	return _
 end
 
 
 --[[ MULTISELECTION ]]
+
+---@alias typename_multiselectionmanager "Multiselectionmanager"
 
 ---Create a non-GUI multiselection datamanager widget instance (managing a set of binary datamanager child widgets) with boolean mask data management logic
 ---@param t? multiselectionmanager_parameters Optional parameters
@@ -2894,31 +2605,11 @@ function wt.CreateMultiselectionmanager(t)
 				---@alias multiselectionmanager_handler_limited
 				---| fun(self: multiselectionmanager, min: boolean, max: boolean) Called when a "limited" event is invoked after a limit update occurs<p>@*param* `self` multiselectionmanager ― Reference to the selectionmanager widget</p><p>@*param* `min` boolean ― `true` if the number of selected items is equal to lower than the specified lower limit</p><p>@*param* `max` boolean ― `true` if the number of selected items is equal to higher than the specified upper limit</p>
 
-			---@class multiselectionmanager_listener_enabled : indexedEventHandler
-			---@field handler multiselectionmanager_handler_enabled Handler function to register for call
-
-				---@alias multiselectionmanager_handler_enabled
-				---| fun(self: multiselectionmanager, state: boolean, user: boolean) Called when an "enabled" event is invoked after `multiselectionmanager:SetEnabled(...)` was called<p>@*param* `self` multiselectionmanager ― Reference to the multiselectionmanager widget</p><p>@*param* `state` boolean ― `true` if the widget is enabled</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
-
-			---@class multiselectionmanager_listener : indexedEventHandler
-			---@field handler multiselectionmanager_handler Handler function to register for call
-
-				---@alias multiselectionmanager_handler
-				---| fun(self: multiselectionmanager, ...: any) Called when a custom event is invoked<p>@*param* `self` multiselectionmanager ― Reference to the widget table</p><p>@*param* `...` any — Any leftover arguments</p>
-
 	--| Returns
 
 	---@class multiselectionmanager : datamanager
 	---@field items selectionBinary[]
 	local _ = {}
-
-		--[ Types ]
-
-		---Returns the type list of this widget
-		---@return { [typename_construct]: true, [typename_widget]: true, [typename_datamanager]: true, [typename_multiselectionmanager]: true, }
-		function _:GetTypes() return {} end
-
-			---@alias typename_multiselectionmanager "Multiselectionmanager"
 
 		--[ Events ]
 
@@ -2961,11 +2652,6 @@ function wt.CreateMultiselectionmanager(t)
 			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
 			function _:AddListener_limited(handler, callIndex) end
 
-			---Register a listener for an "enabled" widget event
-			---@param handler multiselectionmanager_handler_enabled Handler function to call on trigger
-			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
-			function _:AddListener_enabled(handler, callIndex) end
-
 		--[ Items ]
 
 		---Update the list of items currently set for the selectionmanager widget, updating its parameters and binary widgets
@@ -2973,7 +2659,7 @@ function wt.CreateMultiselectionmanager(t)
 		--- - ***Note:*** The currently selected item may not be the same after item were removed. In that case, the new item at the same index will be selected instead. If one or more items from the last indexes were removed, the new last item at the reduced count index will be selected. Use `selectionmanager:SetSelected(...)` to correct the selection if needed!
 		---@param newItems (selectionItemData|binary|selectionBinary)[] Table containing subtables with data used to update the binary widgets, or already existing binary widgets
 		---@param silent? boolean If `false`, invoke "updated" or "added" events and call registered listeners | ***Default:*** `false`
-		function _.updateItems(newItems, silent) end
+		function _.UpdateItems(newItems, silent) end
 
 		--[ Data ]
 
@@ -3021,6 +2707,8 @@ function wt.CreateMultiselectionmanager(t)
 end
 
 --[ Multiselector ]
+
+---@alias typename_multiselector "Multiselector"
 
 ---Create a multiple choice checkbox selector GUI frame instance to pick any amount out of a list of options with enhanced widget functionality
 ---@param t? multiselector_parameters Optional parameters
@@ -3085,18 +2773,6 @@ function wt.CreateMultiselector(t, ancestor, lite)
 				---@alias multiselector_handler_limited
 				---| fun(self: multiselectionmanager, min: boolean, max: boolean, passed: boolean) Called when a "limited" event is invoked after a limit update occurs<p>@*param* `self` multiselector ― Reference to the selectionmanager widget</p><p>@*param* `min` boolean ― `true` if the number of selected items is equal to lower than the specified lower limit</p><p>@*param* `max` boolean ― `true` if the number of selected items is equal to higher than the specified upper limit</p><p>@*param* `passed` boolean ― `true` if the number of selected items is below or over the specified lower or upper limit</p>
 
-			---@class multiselector_listener_enabled : indexedEventHandler
-			---@field handler multiselector_handler_enabled Handler function to register for call
-
-				---@alias multiselector_handler_enabled
-				---| fun(self: multiselectionmanager, state: boolean, user: boolean) Called when an "enabled" event is invoked after `multiselector:SetEnabled(...)` was called<p>@*param* `self` multiselector ― Reference to the selectionmanager widget</p><p>@*param* `state` boolean ― `true` if the widget is enabled</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
-
-			---@class multiselector_listener : indexedEventHandler
-			---@field handler multiselector_handler Handler function to register for call
-
-				---@alias multiselector_handler
-				---| fun(self: multiselectionmanager, ...: any) Called when a custom event is invoked<p>@*param* `self` multiselect ― Reference to the widget table</p><p>@*param* `...` any — Any leftover arguments</p>
-
 	--| Returns
 
 	---@class multiselector : multiselectionmanager, guiFrame
@@ -3111,15 +2787,6 @@ function wt.CreateMultiselector(t, ancestor, lite)
 		---@param items selectorItemData_checkbox[] Ordered set of item data used to set up checkbox children of the selectionmanager and the container frame, representing all selectable options
 		---@param silent? boolean If `false`, invoke "updated" or "added" events and call registered listeners | ***Default:*** `false`
 		function _:UpdateItems(items, silent) end
-
-
-		--[ Types ]
-
-		---Returns the type list of this widget
-		---@return { [typename_construct]: true, [typename_widget]: true, [typename_datamanager]: true, [typename_multiselectionmanager]: true, [typename_multiselector]: true, }
-		function _:GetTypes() return {} end
-
-			---@alias typename_multiselector "Multiselector"
 
 		--[ Events ]
 
@@ -3156,11 +2823,6 @@ function wt.CreateMultiselector(t, ancestor, lite)
 			---@param handler multiselector_handler_limited Handler function to call on trigger
 			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
 			function _:AddListener_limited(handler, callIndex) end
-
-			---Register a listener for an "enabled" widget event
-			---@param handler multiselector_handler_enabled Handler function to call on trigger
-			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
-			function _:AddListener_enabled(handler, callIndex) end
 
 	return _
 end
@@ -3228,11 +2890,6 @@ function wt.CreateTextual(t)
 			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
 			function _:AddListener_changed(handler, callIndex) end
 
-			---Register a listener for an "enabled" widget event
-			---@param handler textual_handler_enabled Handler function to call on trigger
-			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
-			function _:AddListener_enabled(handler, callIndex) end
-
 		--[ Data ]
 
 		---Verify and save the provided data or the current value of the widget to storage via the specified writer utility
@@ -3275,6 +2932,12 @@ function wt.CreateTextual(t)
 end
 
 --[ Editbox]
+
+---@alias typename_editbox "Editbox"
+
+---@alias typename_customEditbox "CustomEditbox"
+
+---@alias typename_multilineEditbox "MultilineEditbox"
 
 ---Create a default single-line Blizzard editbox GUI frame instance with enhanced widget functionality
 ---@param t? editbox_parameters Optional parameters
@@ -3336,18 +2999,6 @@ function wt.CreateEditbox(t, ancestor, lite)
 				---@alias editbox_handler_changed
 				---| fun(self: textual, text: string, user: boolean) Called when an "changed" event is invoked after `editbox:SetText(...)` was called<p>@*param* `self` textual ― Reference to the binary widget</p><p>@*param* `text` string ― The current value of the widget</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
 
-			---@class editbox_listener_enabled : indexedEventHandler
-			---@field handler editbox_handler_enabled Handler function to register for call
-
-				---@alias editbox_handler_enabled
-				---| fun(self: textual, state: boolean, user: boolean) Called when an "enabled" event is invoked after `editbox:SetEnabled(...)` was called<p>@*param* `self` textual ― Reference to the widget table</p><p>@*param* `state` boolean ― `true` if the widget is enabled</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
-
-			---@class editbox_listener : indexedEventHandler
-			---@field handler editbox_handler Handler function to register for call
-
-				---@alias editbox_handler
-				---| fun(self: textual, ...: any) Called when a custom event is invoked<p>@*param* `self` textual ― Reference to the widget table</p><p>@*param* `...` any — Any leftover arguments</p>
-
 		--- - ***Note:*** Use `t.onEvent` to set [`"OnEvent"`](https://warcraft.wiki.gg/wiki/UIHANDLER_OnEvent) handlers for global events.
 		--- - ***Note:*** Use `t.attributes` to set [`"OnAttributeChanged"`](https://warcraft.wiki.gg/wiki/UIHANDLER_OnEvent) handlers for custom frame attribute change events.
 		---@alias editboxEvents scriptHandlers_EditBox
@@ -3359,14 +3010,6 @@ function wt.CreateEditbox(t, ancestor, lite)
 	---@field label FontString|nil
 	---@field addListener editbox_addListener Hook a handler function as a listener for a widget event
 	local _ = {}
-
-		--[ Types ]
-
-		---Returns the type list of this widget
-		---@return { [typename_construct]: true, [typename_widget]: true, [typename_datamanager]: true, [typename_textual]: true, [typename_editbox]: true, }
-		function _:GetTypes() return {} end
-
-			---@alias typename_editbox "Editbox"
 
 		--[ Events ]
 
@@ -3388,11 +3031,6 @@ function wt.CreateEditbox(t, ancestor, lite)
 			---@param handler editbox_handler_changed Handler function to call on trigger
 			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
 			function _:AddListener_changed(handler, callIndex) end
-
-			---Register a listener for an "enabled" widget event
-			---@param handler editbox_handler_enabled Handler function to call on trigger
-			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
-			function _:AddListener_enabled(handler, callIndex) end
 
 	return _
 end
@@ -3435,18 +3073,6 @@ function wt.CreateCustomEditbox(t, ancestor, lite)
 				---@alias customEditbox_handler_changed
 				---| fun(self: textual, text: string, user: boolean) Called when an "changed" event is invoked after `customEditbox:SetText(...)` was called<p>@*param* `self` textual ― Reference to the binary widget</p><p>@*param* `text` string ― The current value of the widget</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
 
-			---@class customEditbox_listener_enabled : indexedEventHandler
-			---@field handler customEditbox_handler_enabled Handler function to register for call
-
-				---@alias customEditbox_handler_enabled
-				---| fun(self: textual, state: boolean, user: boolean) Called when an "enabled" event is invoked after `customEditbox:SetEnabled(...)` was called<p>@*param* `self` textual ― Reference to the widget table</p><p>@*param* `state` boolean ― `true` if the widget is enabled</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
-
-			---@class customEditbox_listener : indexedEventHandler
-			---@field handler customEditbox_handler Handler function to register for call
-
-				---@alias customEditbox_handler
-				---| fun(self: textual, ...: any) Called when a custom event is invoked<p>@*param* `self` textual ― Reference to the widget table</p><p>@*param* `...` any — Any leftover arguments</p>
-
 	--| Returns
 
 	---@class customEditbox : textual, guiFrame
@@ -3454,14 +3080,6 @@ function wt.CreateCustomEditbox(t, ancestor, lite)
 	---@field label FontString|nil
 	---@field addListener customEditbox_addListener Hook a handler function as a listener for a widget event
 	local _ = {}
-
-		--[ Types ]
-
-		---Returns the type list of this widget
-		---@return { [typename_construct]: true, [typename_widget]: true, [typename_datamanager]: true, [typename_textual]: true, [typename_customEditbox]: true, }
-		function _:GetTypes() return {} end
-
-			---@alias typename_customEditbox "CustomEditbox"
 
 		--[ Events ]
 
@@ -3483,11 +3101,6 @@ function wt.CreateCustomEditbox(t, ancestor, lite)
 			---@param handler customEditbox_handler_changed Handler function to call on trigger
 			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
 			function _:AddListener_changed(handler, callIndex) end
-
-			---Register a listener for an "enabled" widget event
-			---@param handler customEditbox_handler_enabled Handler function to call on trigger
-			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
-			function _:AddListener_enabled(handler, callIndex) end
 
 	return _
 end
@@ -3535,18 +3148,6 @@ function wt.CreateMultilineEditbox(t, ancestor, lite)
 				---@alias multilineEditbox_handler_changed
 				---| fun(self: multilineEditbox, text: string, user: boolean) Called when an "changed" event is invoked after `multilineEditbox:SetText(...)` was called<p>@*param* `self` multilineEditbox ― Reference to the binary widget</p><p>@*param* `text` string ― The current value of the widget</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
 
-			---@class multilineEditbox_listener_enabled : indexedEventHandler
-			---@field handler multilineEditbox_handler_enabled Handler function to register for call
-
-				---@alias multilineEditbox_handler_enabled
-				---| fun(self: multilineEditbox, state: boolean, user: boolean) Called when an "enabled" event is invoked after `multilineEditbox:SetEnabled(...)` was called<p>@*param* `self` multilineEditbox ― Reference to the widget table</p><p>@*param* `state` boolean ― `true` if the widget is enabled</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
-
-			---@class multilineEditbox_listener : indexedEventHandler
-			---@field handler multilineEditbox_handler Handler function to register for call
-
-				---@alias multilineEditbox_handler
-				---| fun(self: multilineEditbox, ...: any) Called when a custom event is invoked<p>@*param* `self` multilineEditbox ― Reference to the widget table</p><p>@*param* `...` any — Any leftover arguments</p>
-
 	--| Returns
 
 	---@class multilineEditbox : textual, guiFrame
@@ -3566,14 +3167,6 @@ function wt.CreateMultilineEditbox(t, ancestor, lite)
 			---@class ScrollController : Frame
 			---@field panExtentPercentage number
 			---@field SetPanExtentPercentage fun(panExtentPercentage: number)
-
-		--[ Types ]
-
-		---Returns the type list of this widget
-		---@return { [typename_construct]: true, [typename_widget]: true, [typename_datamanager]: true, [typename_textual]: true, [typename_multilineEditbox]: true, }
-		function _:GetTypes() return {} end
-
-			---@alias typename_multilineEditbox "MultilineEditbox"
 
 		--[ Events ]
 
@@ -3596,15 +3189,12 @@ function wt.CreateMultilineEditbox(t, ancestor, lite)
 			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
 			function _:AddListener_changed(handler, callIndex) end
 
-			---Register a listener for an "enabled" widget event
-			---@param handler multilineEditbox_handler_enabled Handler function to call on trigger
-			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
-			function _:AddListener_enabled(handler, callIndex) end
-
 	return _
 end
 
 --[ Copybox]
+
+---@alias typename_copybox "Copybox"
 
 ---Create a custom button with a toggled textline & editbox from which text can be copied
 ---@param t? copybox_parameters Optional parameters
@@ -3633,14 +3223,6 @@ function wt.CreateCopybox(t)
 	---@field textual customEditbox|textual|nil
 	local _ = {}
 
-		--[ Types ]
-
-		---Returns the type list of this widget
-		---@return { [typename_copybox]: true,}
-		function _:GetTypes() return {} end
-
-			---@alias typename_copybox "Copybox"
-
 	return {}
 end
 
@@ -3668,6 +3250,8 @@ end
 
 
 --[[ NUMERIC ]]
+
+---@alias typename_numeric "Numeric"
 
 ---Create a non-GUI numeric datamanager widget instance with number data management logic
 ---@param t? numeric_parameters Optional parameters
@@ -3740,30 +3324,10 @@ function wt.CreateNumeric(t)
 				---@alias numeric_handler_max
 				---| fun(self: numeric, limitMax: number) Called when an "max" event is invoked after `numeric:SetMax(...)` was called<p>@*param* `self` numeric ― Reference to the binary widget</p><p>@*param* `limitMax` number ― The current upper limit of the number value of the widget</p>
 
-			---@class numeric_listener_enabled : indexedEventHandler
-			---@field handler numeric_handler_enabled Handler function to register for call
-
-				---@alias numeric_handler_enabled
-				---| fun(self: numeric, state: boolean, user: boolean) Called when an "enabled" event is invoked after `numeric:SetEnabled(...)` was called<p>@*param* `self` numeric ― Reference to the widget table</p><p>@*param* `state` boolean ― `true` if the widget is enabled</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
-
-			---@class numeric_listener : indexedEventHandler
-			---@field handler numeric_handler Handler function to register for call
-
-				---@alias numeric_handler
-				---| fun(self: numeric, ...: any) Called when a custom event is invoked<p>@*param* `self` numeric ― Reference to the widget table</p><p>@*param* `...` any — Any leftover arguments</p>
-
 	--| Returns
 
 	---@class numeric : datamanager
 	local _ = {}
-
-		--[ Types ]
-
-		---Returns the type list of this widget
-		---@return { [typename_construct]: true, [typename_widget]: true, [typename_datamanager]: true, [typename_numeric]: true, }
-		function _:GetTypes() return {} end
-
-			---@alias typename_numeric "Numeric"
 
 		--[ Events ]
 
@@ -3799,11 +3363,6 @@ function wt.CreateNumeric(t)
 			---@param handler numeric_handler_max Handler function to call on trigger
 			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
 			function _:AddListener_max(handler, callIndex) end
-
-			---Register a listener for an "enabled" widget event
-			---@param handler numeric_handler_enabled Handler function to call on trigger
-			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
-			function _:AddListener_enabled(handler, callIndex) end
 
 		--[ Data ]
 
@@ -3892,6 +3451,10 @@ end
 
 --[ Slider]
 
+---@alias typename_slider "Slider"
+
+---@alias typename_classicSlider "ClassicSlider"
+
 ---Create a Blizzard slider GUI frame instance with enhanced widget functionality
 ---@param t? slider_parameters Optional parameters
 ---@param ancestor? numeric Reference to an already existing numeric datamanager instance to turn into a slider instead of creating a new instance to mutate (reusing its own already set parameters retaining their current values)
@@ -3947,18 +3510,6 @@ function wt.CreateSlider(t, ancestor, lite)
 				---@alias slider_handler_max
 				---| fun(self: slider, limitMax: number) Called when an "max" event is invoked after `slider:SetMax(...)` was called<p>@*param* `self` slider ― Reference to the binary widget</p><p>@*param* `limitMax` number ― The current upper limit of the number value of the widget</p>
 
-			---@class slider_listener_enabled : indexedEventHandler
-			---@field handler slider_handler_enabled Handler function to register for call
-
-				---@alias slider_handler_enabled
-				---| fun(self: slider, state: boolean, user: boolean) Called when an "enabled" event is invoked after `slider:SetEnabled(...)` was called<p>@*param* `self` slider ― Reference to the widget table</p><p>@*param* `state` boolean ― `true` if the widget is enabled</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
-
-			---@class slider_listener : indexedEventHandler
-			---@field handler slider_handler Handler function to register for call
-
-				---@alias slider_handler
-				---| fun(self: slider, ...: any) Called when a custom event is invoked<p>@*param* `self` slider ― Reference to the widget table</p><p>@*param* `...` any — Any leftover arguments</p>
-
 		--- - ***Note:*** Use `t.onEvent` to set [`"OnEvent"`](https://warcraft.wiki.gg/wiki/UIHANDLER_OnEvent) handlers for global events.
 		--- - ***Note:*** Use `t.attributes` to set [`"OnAttributeChanged"`](https://warcraft.wiki.gg/wiki/UIHANDLER_OnEvent) handlers for custom frame attribute change events.
 		---@alias sliderEvents scriptHandlers_Slider
@@ -3979,14 +3530,6 @@ function wt.CreateSlider(t, ancestor, lite)
 		---@field TopText FontString Title text
 		---@field MinText FontString Min value text
 		---@field MaxText FontString Max value text
-
-		--[ Types ]
-
-		---Returns the type list of this widget
-		---@return { [typename_construct]: true, [typename_widget]: true, [typename_datamanager]: true, [typename_numeric]: true, [typename_slider]: true, }
-		function _:GetTypes() return {} end
-
-			---@alias typename_slider "Slider"
 
 		--[ Events ]
 
@@ -4018,11 +3561,6 @@ function wt.CreateSlider(t, ancestor, lite)
 			---@param handler slider_handler_max Handler function to call on trigger
 			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
 			function _:AddListener_max(handler, callIndex) end
-
-			---Register a listener for an "enabled" widget event
-			---@param handler slider_handler_enabled Handler function to call on trigger
-			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
-			function _:AddListener_enabled(handler, callIndex) end
 
 	return _
 end
@@ -4080,18 +3618,6 @@ function wt.CreateClassicSlider(t, ancestor, lite)
 				---@alias classicSlider_handler_max
 				---| fun(self: slider, limitMax: number) Called when an "max" event is invoked after `classicSlider:SetMax(...)` was called<p>@*param* `self` slider ― Reference to the binary widget</p><p>@*param* `limitMax` number ― The current upper limit of the number value of the widget</p>
 
-			---@class classicSlider_listener_enabled : indexedEventHandler
-			---@field handler classicSlider_handler_enabled Handler function to register for call
-
-				---@alias classicSlider_handler_enabled
-				---| fun(self: slider, state: boolean, user: boolean) Called when an "enabled" event is invoked after `classicSlider:SetEnabled(...)` was called<p>@*param* `self` slider ― Reference to the widget table</p><p>@*param* `state` boolean ― `true` if the widget is enabled</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
-
-			---@class classicSlider_listener : indexedEventHandler
-			---@field handler classicSlider_handler Handler function to register for call
-
-				---@alias classicSlider_handler
-				---| fun(self: slider, ...: any) Called when a custom event is invoked<p>@*param* `self` slider ― Reference to the widget table</p><p>@*param* `...` any — Any leftover arguments</p>
-
 	--| Return
 
 	---@class classicSlider : numeric, guiFrame
@@ -4104,14 +3630,6 @@ function wt.CreateClassicSlider(t, ancestor, lite)
 	---@field increaseButton customButton|action
 	---@field addListener classicSlider_addListener Hook a handler function as a listener for a widget event
 	local _ = {}
-
-		--[ Types ]
-
-		---Returns the type list of this widget
-		---@return { [typename_construct]: true, [typename_widget]: true, [typename_datamanager]: true, [typename_numeric]: true, [typename_classicSlider]: true, }
-		function _:GetTypes() return {} end
-
-			---@alias typename_classicSlider "ClassicSlider"
 
 		--[ Events ]
 
@@ -4144,16 +3662,13 @@ function wt.CreateClassicSlider(t, ancestor, lite)
 			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
 			function _:AddListener_max(handler, callIndex) end
 
-			---Register a listener for an "enabled" widget event
-			---@param handler classicSlider_handler_enabled Handler function to call on trigger
-			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
-			function _:AddListener_enabled(handler, callIndex) end
-
 	return _
 end
 
 
 --[[ COLOR ]]
+
+---@alias typename_colormanager "Colormanager"
 
 ---Create a non-GUI colormanager datamanager widget instance with color data management logic
 ---@param t? colormanager_parameters Optional parameters
@@ -4206,18 +3721,6 @@ function wt.CreateColormanager(t)
 				---@alias colormanager_handler_changed
 				---| fun(self: colormanager, color: color, user: boolean) Called when an "changed" event is invoked after `colormanager:SetColor(...)` was called<p>@*param* `self` colormanager ― Reference to the binary widget</p><p>@*param* `number` number ― The current value of the widget</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
 
-			---@class colormanager_listener_enabled : indexedEventHandler
-			---@field handler colormanager_handler_enabled Handler function to register for call
-
-				---@alias colormanager_handler_enabled
-				---| fun(self: colormanager, state: boolean, user: boolean) Called when an "enabled" event is invoked after `colormanager:SetEnabled(...)` was called<p>@*param* `self` colormanager ― Reference to the widget table</p><p>@*param* `state` boolean ― `true` if the widget is enabled</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
-
-			---@class colormanager_listener : indexedEventHandler
-			---@field handler colormanager_handler Handler function to register for call
-
-				---@alias colormanager_handler
-				---| fun(self: colormanager, ...: any) Called when a custom event is invoked<p>@*param* `self` colormanager ― Reference to the widget table</p><p>@*param* `...` any — Any leftover arguments</p>
-
 	--| Returns
 
 	---@class colormanager : datamanager
@@ -4228,8 +3731,6 @@ function wt.CreateColormanager(t)
 		---Returns the type list of this widget
 		---@return { [typename_construct]: true, [typename_widget]: true, [typename_datamanager]: true, [typename_colormanager]: true, }
 		function _:GetTypes() return {} end
-
-			---@alias typename_colormanager "Colormanager"
 
 		--[ Events ]
 
@@ -4251,11 +3752,6 @@ function wt.CreateColormanager(t)
 			---@param handler colormanager_handler_changed Handler function to call on trigger
 			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
 			function _:AddListener_colored(handler, callIndex) end
-
-			---Register a listener for an "enabled" widget event
-			---@param handler colormanager_handler_enabled Handler function to call on trigger
-			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
-			function _:AddListener_enabled(handler, callIndex) end
 
 		--[ Data ]
 
@@ -4309,6 +3805,8 @@ end
 
 --[ Colorpicker ]
 
+---@alias typename_colorpicker "Colorpicker"
+
 ---Create a color picker GUI frame instance with HEX(A) & RGB(A) input while utilizing the [ColorPickerFrame](https://warcraft.wiki.gg/wiki/Using_the_ColorPickerFrame) wheel
 ---@param t? colorpicker_parameters Optional parameters
 ---@param ancestor? colormanager Reference to an already existing color datamanager instance to turn into a colorpicker instead of creating a new instance to mutate (reusing its own already set parameters retaining their current values)
@@ -4349,18 +3847,6 @@ function wt.CreateColorpicker(t, ancestor, lite)
 				---@alias colorpicker_handler_changed
 				---| fun(self: colorpicker, color: color, user: boolean) Called when an "changed" event is invoked after `colorpicker:SetColor(...)` was called<p>@*param* `self` colorpicker ― Reference to the binary widget</p><p>@*param* `number` number ― The current value of the widget</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
 
-			---@class colorpicker_listener_enabled : indexedEventHandler
-			---@field handler colorpicker_handler_enabled Handler function to register for call
-
-				---@alias colorpicker_handler_enabled
-				---| fun(self: colorpicker, state: boolean, user: boolean) Called when an "enabled" event is invoked after `colorpicker:SetEnabled(...)` was called<p>@*param* `self` colorpicker ― Reference to the widget table</p><p>@*param* `state` boolean ― `true` if the widget is enabled</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
-
-			---@class colorpicker_listener : indexedEventHandler
-			---@field handler colorpicker_handler Handler function to register for call
-
-				---@alias colorpicker_handler
-				---| fun(self: colorpicker, ...: any) Called when a custom event is invoked<p>@*param* `self` colorpicker ― Reference to the widget table</p><p>@*param* `...` any — Any leftover arguments</p>
-
 	--| Returns
 
 	---@class colorpicker : colormanager, guiFrame
@@ -4374,14 +3860,6 @@ function wt.CreateColorpicker(t, ancestor, lite)
 		---@class colorpickerButton : customButton
 		---@field gradient Texture
 		---@field checker Texture
-
-		--[ Types ]
-
-		---Returns the type list of this widget
-		---@return { [typename_construct]: true, [typename_widget]: true, [typename_datamanager]: true, [typename_colormanager]: true, [typename_colorpicker]: true, }
-		function _:GetTypes() return {} end
-
-			---@alias typename_colorpicker "Colorpicker"
 
 		--[ Events ]
 
@@ -4404,16 +3882,13 @@ function wt.CreateColorpicker(t, ancestor, lite)
 			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
 			function _:AddListener_colored(handler, callIndex) end
 
-			---Register a listener for an "enabled" widget event
-			---@param handler colorpicker_handler_enabled Handler function to call on trigger
-			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
-			function _:AddListener_enabled(handler, callIndex) end
-
 	return _
 end
 
 
 --[[ POSITION ]]
+
+---@alias typename_positionmanager "Positionmanager"
 
 ---Create a non-GUI position datamanager widget instance with frame positioning data management logic
 ---@param t positionmanager_parameters Optional parameters
@@ -4441,12 +3916,12 @@ function wt.CreatePositionmanager(t)
 	---@class positionmanager : widget
 	local _ = {}
 
-	---@alias typename_positionmanager "Positionmanager"
-
 	return _
 end
 
 --[ Panel ]
+
+---@alias typename_positionPanel "PositionOptions"
 
 ---Create and set up a positionmanager widget instance for a specified frame within an options panel frame
 ---@param addon uiAddon The name of the addon's folder (the addon namespace, not its displayed title) or its loaded index
@@ -4558,19 +4033,12 @@ function wt.CreatePositionOptions(addon, frame, getData, defaultData, settingsDa
 
 		--Reset the custom preset to its default state
 		function _:ResetCustomPreset() end
-
-		--[ Types ]
-
-		---Returns the type list of this widget
-		---@return { [typename_construct]: true, [typename_widget]: true, [typename_positionmanager]: true, [typename_positionPanel]: true,  }
-		function _:GetTypes() return {} end
-
-			---@alias typename_positionPanel "PositionOptions"
-
 end
 
 
 --[[ FONT ]]
+
+---@alias typename_fontmanager "Fontmanager"
 
 ---Create a non-GUI font datamanager widget instance with font customization data management logic
 ---@param t fontmanager_parameters Optional parameters
@@ -4598,12 +4066,12 @@ function wt.CreateFontmanager(t)
 	---@class fontmanager : datamanager
 	local _ = {}
 
-	---@alias typename_fontmanager "Fontmanager"
-
 	return _
 end
 
 --[ Panel ]
+
+---@alias typename_fontPanel "FontOptions"
 
 ---Create and set up a fontmanager widget instance for a specified text object ([FontString](https://warcraft.wiki.gg/wiki/UIOBJECT_FontString)) including access to a font family selector dropdown to pick a custom font from the Widget Tools fonts list
 ---@param addon uiAddon The name of the addon's folder (the addon namespace, not its displayed title) or its loaded index
@@ -4648,18 +4116,12 @@ function wt.CreateFontOptions(addon, textline, getData, defaultData, t)
 		---@field size numeric|numericSlider
 		---@field alignment specialSelector|specialRadiogroup
 		---@field colors (colormanager|colorpicker)[]|nil
-
-		--[ Types ]
-
-		---Returns the type list of this widget
-		---@return { [typename_construct]: true, [typename_widget]: true, [typename_fontmanager]: true, [typename_fontPanel]: true, }
-		function _:GetTypes() return {} end
-
-			---@alias typename_fontPanel "FontOptions"
 end
 
 
 --[[ SETTINGS ]]
+
+---@alias typename_settingsmanager "Settingsmanager"
 
 ---Create a non-GUI settingsmanager widget instance
 ---@param t settingsmanager_parameters Optional parameters
@@ -4739,30 +4201,10 @@ function wt.CreateSettingsmanager(t)
 				---@alias settingsmanager_handler_reset
 				---| fun(self: settingsmanager, user: boolean) Called when an "reset" event is invoked after `settingsmanager:Reset(...)` was called<p>@*param* `self` settingsmanager ― Reference to the settingsmanager widget</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
 
-			---@class settingsmanager_listener_enabled : indexedEventHandler
-			---@field handler settingsmanager_handler_enabled Handler function to register for call
-
-				---@alias settingsmanager_handler_enabled
-				---| fun(self: settingsmanager, state: boolean, user: boolean) Called when an "enabled" event is invoked after `settingsmanager:SetEnabled(...)` was called<p>@*param* `self` settingsmanager ― Reference to the widget table</p><p>@*param* `state` boolean ― `true` if the widget is enabled</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
-
-			---@class settingsmanager_listener : indexedEventHandler
-			---@field handler settingsmanager_handler Handler function to register for call
-
-				---@alias settingsmanager_handler
-				---| fun(self: settingsmanager, ...: any) Called when a custom event is invoked<p>@*param* `self` settingsmanager ― Reference to the widget table</p><p>@*param* `...` any — Any leftover arguments</p>	
-
 	--| Returns
 
 	---@class settingsmanager : widget
 	local _ = {}
-
-		--[ Types ]
-
-		---Returns the type list of this widget
-		---@return { [typename_construct]: true, [typename_widget]: true, [typename_settingsmanager]: true, }
-		function _:GetTypes() return {} end
-
-			---@alias typename_settingsmanager "Settingsmanager"
 
 		--[ Events ]
 
@@ -4802,11 +4244,6 @@ function wt.CreateSettingsmanager(t)
 			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
 			function _:AddListener_reset(handler, callIndex) end
 
-			---Register a listener for an "enabled" widget event
-			---@param handler settingsmanager_handler_enabled Handler function to call on trigger
-			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
-			function _:AddListener_enabled(handler, callIndex) end
-
 		--[ Batched Data Management ]
 
 		---Force update all linked settings widgets in this category page
@@ -4844,6 +4281,10 @@ function wt.CreateSettingsmanager(t)
 end
 
 --[ Settings Page ]
+
+---@alias typename_settingsPage "SettingsPage"
+
+---@alias typename_settingsCategory "SettingsCategory"
 
 ---Create an new settings page and add it to the Options menu
 ---@param t? settingsPage_parameters Optional parameters
@@ -4918,18 +4359,6 @@ function wt.CreateSettingsPage(t, ancestor)
 				---@alias settingsPage_handler_reset
 				---| fun(self: settingsPage, user: boolean) Called when an "reset" event is invoked after `settingsPage:Reset(...)` was called<p>@*param* `self` settingsPage ― Reference to the settingsPage widget</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
 
-			---@class settingsPage_listener_enabled : indexedEventHandler
-			---@field handler settingsPage_handler_enabled Handler function to register for call
-
-				---@alias settingsPage_handler_enabled
-				---| fun(self: settingsPage, state: boolean, user: boolean) Called when an "enabled" event is invoked after `settingsPage:SetEnabled(...)` was called<p>@*param* `self` settingsPage ― Reference to the widget table</p><p>@*param* `state` boolean ― `true` if the widget is enabled</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
-
-			---@class settingsPage_listener : indexedEventHandler
-			---@field handler settingsPage_handler Handler function to register for call
-
-				---@alias settingsPage_handler
-				---| fun(self: settingsPage, ...: any) Called when a custom event is invoked<p>@*param* `self` settingsPage ― Reference to the widget table</p><p>@*param* `...` any — Any leftover arguments</p>	
-
 	--| Returns
 
 	---@class settingsPage : settingsmanager
@@ -4957,14 +4386,6 @@ function wt.CreateSettingsPage(t, ancestor)
 		---***
 		---@param state boolean? ***Default:*** `true`
 		function _:SetStatic(state) end
-
-		--[ Types ]
-
-		---Returns the type list of this widget
-		---@return { [typename_construct]: true, [typename_widget]: true, [typename_settingsmanager]: true, [typename_settingsPage]: true, }
-		function _:GetTypes() return {} end
-
-			---@alias typename_settingsPage "SettingsPage"
 
 		--[ Events ]
 
@@ -4997,16 +4418,13 @@ function wt.CreateSettingsPage(t, ancestor)
 			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
 			function _:AddListener_reset(handler, callIndex) end
 
-			---Register a listener for an "enabled" widget event
-			---@param handler settingsPage_handler_enabled Handler function to call on trigger
-			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
-			function _:AddListener_enabled(handler, callIndex) end
-
 		--[ Utilities ]
 
 		---Open the Settings window to this category page
 		--- - ***Note:*** No category page will be opened if `WidgetToolsDB.lite` is `true`.
 		function _:Open() end
+
+	return _
 end
 
 ---Create an new settings category with a parent page, its child pages, and set up shared settings data management for them
@@ -5041,18 +4459,12 @@ function wt.CreateSettingsCategory(addon, parent, pages, t)
 		---@param user? boolean If `true`, mark the call as being the result of a user interaction | ***Default:*** `false`
 		---@param callListeners? boolean If `true`, call the `onDefault` listeners (if set) of each individual category page separately | ***Default:*** `true`
 		function _:Defaults(user, callListeners) end
-
-		--[ Types ]
-
-		---Returns the type list of this widget
-		---@return { [typename_construct]: true, [typename_widget]: true, [typename_settingsCategory]: true, }
-		function _:GetTypes() return {} end
-
-			---@alias typename_settingsCategory "SettingsCategory"
 end
 
 
 --[[ PROFILES ]]
+
+---@alias typename_profilemanager "Profilemanager"
 
 ---Create a non-GUI profilemanager widget instance with live database management and profile selection logic
 ---@param accountData CreateProfilemanager_param1 Reference to the account-bound SavedVariables addon database where profile data is to be stored
@@ -5155,18 +4567,6 @@ function wt.CreateProfilemanager(accountData, characterData, defaultData, t)
 				---@alias profilemanager_handler_reset
 				---| fun(self: profilemanager, success: boolean, user: boolean, index: any, title?: string) Called when an "reset" event is invoked after a data profile has been reset to defaults<p>@*param* `self` profilemanager ― Reference to the widget table</p><p>@*param* `success` boolean ― `true` if the profile data was reset successfully</p><p>@*param* `index` any — The index of the profile attempted to be reset</p><p>@*param* `title`? string — The title of the profile attempted to be reset</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
 
-			---@class profilemanager_listener_enabled : indexedEventHandler
-			---@field handler profilemanager_handler_enabled Handler function to register for call
-
-				---@alias profilemanager_handler_enabled
-				---| fun(self: profilemanager, state: boolean, user: boolean) Called when an "enabled" event is invoked after `profilemanager:SetEnabled(...)` was called<p>@*param* `self` profilemanager ― Reference to the widget table</p><p>@*param* `state` boolean ― `true` if the widget is enabled</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
-
-			---@class profilemanager_listener : indexedEventHandler
-			---@field handler profilemanager_handler Handler function to register for call
-
-				---@alias profilemanager_handler
-				---| fun(self: profilemanager, ...: any) Called when a custom event is invoked<p>@*param* `self` profilemanager ― Reference to the widget table</p><p>@*param* `...` any — Any leftover arguments</p>
-
 	--| Returns
 
 	---@class profilemanager : widget
@@ -5174,14 +4574,6 @@ function wt.CreateProfilemanager(accountData, characterData, defaultData, t)
 	---@field firstLoad boolean `true` if the `accountData.profiles` table did not exist yet
 	---@field newCharacter boolean `true` if the `characterData.activeProfile` integer did not exist yet
 	local _ = {}
-
-		--[ Types ]
-
-		---Returns the type list of this widget
-		---@return { [typename_construct]: true, [typename_widget]: true, [typename_profilemanager]: true, }
-		function _:GetTypes() return {} end
-
-			---@alias typename_profilemanager "Profilemanager"
 
 		--[ Events ]
 
@@ -5225,12 +4617,7 @@ function wt.CreateProfilemanager(accountData, characterData, defaultData, t)
 			---Register a listener for a "reset" widget event
 			---@param handler profilemanager_handler_reset Handler function to call on trigger
 			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
-			function _:AddListener_rset(handler, callIndex) end
-
-			---Register a listener for an "enabled" widget event
-			---@param handler profilemanager_handler_enabled Handler function to call on trigger
-			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
-			function _:AddListener_enabled(handler, callIndex) end
+			function _:AddListener_reset(handler, callIndex) end
 
 		--[ Utilities ]
 
@@ -5312,6 +4699,8 @@ end
 
 --[ Settings Page ]
 
+---@alias typename_profilesPage "ProfilesPage"
+
 ---Create and set up a new settings page with profile data handling and advanced backup management options
 ---@param accountData CreateProfilemanager_param1 Reference to the account-bound SavedVariables addon database where profile data is to be stored
 --- - ***Note:*** A subtable will be created under the key `profiles` if it doesn't already exist, any other keys will be removed (any possible old data will be recovered and incorporated into the active profile data).
@@ -5392,18 +4781,6 @@ function wt.CreateProfilesPage(accountData, characterData, defaultData, settings
 				---@alias profilesPage_handler_reset
 				---| fun(self: profilesPage, success: boolean, index: any, title?: string, user: boolean) Called when an "reset" event is invoked after a data profile has been reset to defaults<p>@*param* `self` profilesPage ― Reference to the widget table</p><p>@*param* `success` boolean ― `true` if the profile data was reset successfully</p><p>@*param* `index` any — The index of the profile attempted to be reset</p><p>@*param* `title`? string — The title of the profile attempted to be reset</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
 
-			---@class profilesPage_listener_enabled : indexedEventHandler
-			---@field handler profilesPage_handler_enabled Handler function to register for call
-
-				---@alias profilesPage_handler_enabled
-				---| fun(self: profilesPage, state: boolean, user: boolean) Called when an "enabled" event is invoked after `profilesPage:SetEnabled(...)` was called<p>@*param* `self` profilesPage ― Reference to the widget table</p><p>@*param* `state` boolean ― `true` if the widget is enabled</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
-
-			---@class profilesPage_listener : indexedEventHandler
-			---@field handler profilesPage_handler Handler function to register for call
-
-				---@alias profilesPage_handler
-				---| fun(self: profilesPage, ...: any) Called when a custom event is invoked<p>@*param* `self` profilesPage ― Reference to the widget table</p><p>@*param* `...` any — Any leftover arguments</p>
-
 	--| Returns
 
 	---@class profilesPage : profilemanager
@@ -5427,14 +4804,6 @@ function wt.CreateProfilesPage(accountData, characterData, defaultData, settings
 		---@field compact binary|checkbox
 		---@field load action|actionButton
 		---@field reset action|actionButton
-
-		--[ Types ]
-
-		---Returns the type list of this widget
-		---@return { [typename_construct]: true, [typename_widget]: true, [typename_profilemanager]: true, [typename_profilesPage]: true, }
-		function _:GetTypes() return {} end
-
-			---@alias typename_profilesPage "ProfilesPage"
 
 		--[ Events ]
 
@@ -5471,15 +4840,12 @@ function wt.CreateProfilesPage(accountData, characterData, defaultData, settings
 			---@param handler profilesPage_handler_reset Handler function to call on trigger
 			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
 			function _:AddListener_reset(handler, callIndex) end
-
-			---Register a listener for an "enabled" widget event
-			---@param handler profilesPage_handler_enabled Handler function to call on trigger
-			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
-			function _:AddListener_enabled(handler, callIndex) end
 end
 
 
 --[[ ADDON ]]
+
+---@alias typename_addonmanager "Addonmanager"
 
 ---Create a non-GUI addonmanager instance providing extended utility on top of Blizzard's [C_AddOns](https://warcraft.wiki.gg/wiki/World_of_Warcraft_API#AddOns) & [C_AddOnProfiler](https://warcraft.wiki.gg/wiki/World_of_Warcraft_API#AddOnProfiler) API collections
 ---@param t? addonmanager_parameters Optional parameters
@@ -5504,30 +4870,10 @@ function wt.CreateAddonmanager(t)
 				---@alias addonmanager_handler_changed
 				---| fun(self: addonmanager, addon: string, user: boolean) Called when an "changed" event is invoked after the info of the managed addon has been loaded<p>@*param* `self` addonmanager ― Reference to the widget table</p><p>@*param* `addon` string ― Namespace name of the addon that was loaded by the manager</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
 
-			---@class addonmanager_listener_enabled : indexedEventHandler
-			---@field handler addonmanager_handler_enabled Handler function to register for call
-
-				---@alias addonmanager_handler_enabled
-				---| fun(self: addonmanager, state: boolean, user: boolean) Called when an "enabled" event is invoked after `addonmanager:SetEnabled(...)` was called<p>@*param* `self` addonmanager ― Reference to the widget table</p><p>@*param* `state` boolean ― `true` if the widget is enabled</p><p>@*param* `user` boolean ― `true` if the event was flagged as invoked by an action taken by the user</p>
-
-			---@class addonmanager_listener : indexedEventHandler
-			---@field handler addonmanager_handler Handler function to register for call
-
-				---@alias addonmanager_handler
-				---| fun(self: addonmanager, ...: any) Called when a custom event is invoked<p>@*param* `self` addonmanager ― Reference to the widget table</p><p>@*param* `...` any — Any leftover arguments</p>
-
 	--| Returns
 
 	---@class addonmanager : widget
 	local _ = {}
-
-		--[ Types ]
-
-		---Returns the type list of this widget
-		---@return { [typename_construct]: true, [typename_widget]: true, [typename_addonmanager]: true, }
-		function _:GetTypes() return {} end
-
-			---@alias typename_addonmanager "Addonmanager"
 
 		--[ Events ]
 
@@ -5542,11 +4888,6 @@ function wt.CreateAddonmanager(t)
 			---@param handler addonmanager_handler_changed Handler function to call on trigger
 			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
 			function _:AddListener_changed(handler, callIndex) end
-
-			---Register a listener for an "enabled" widget event
-			---@param handler profilesPage_handler_enabled Handler function to call on trigger
-			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
-			function _:AddListener_enabled(handler, callIndex) end
 
 		--[ Metadata ]
 
@@ -5666,6 +5007,8 @@ end
 
 --[ Settings Page ]
 
+---@alias typename_addonPage "AddonPage"
+
 ---Create and set up a new static settings page with read-only addon about info
 ---@param t? addonPage_parameters Optional parameters
 ---@param ancestor? addonmanager Reference to an already existing addonmanager instance to turn into an addon about settings page instead of creating a new instance to mutate (reusing its own already set parameters retaining their current values)
@@ -5693,18 +5036,6 @@ function wt.CreateAddonPage(t, ancestor, lite)
 				---Called when an "changed" event is invoked after the info of the managed addon has been loaded<p>@*param* `self` ― Reference to the widget table</p><p>@*param* `addon` ― Namespace name of the addon that was loaded by the manager</p><p>@*param* `user` ― `true` if the event was flagged as invoked by an action taken by the user</p>
 				---@alias addonPage_handler_changed fun(self: addonPage, addon: string, user: boolean)
 
-			---@class addonPage_listener_enabled : indexedEventHandler
-			---@field handler addonPage_handler_enabled Handler function to register for call
-
-				---Called when an "enabled" event is invoked after `addonPage:SetEnabled(...)` was called<p>@*param* `self` ― Reference to the widget table</p><p>@*param* `state` ― `true` if the widget is enabled</p><p>@*param* `user` ― `true` if the event was flagged as invoked by an action taken by the user</p>
-				---@alias addonPage_handler_enabled fun(self: addonPage, state: boolean, user: boolean)
-
-			---@class addonPage_listener : indexedEventHandler
-			---@field handler addonPage_handler Handler function to register for call
-
-				---Called when a custom event is invoked<p>@*param* `self` ― Reference to the widget table</p><p>@*param* `...` — Any leftover arguments</p>
-				---@alias addonPage_handler fun(self: addonPage, ...: any)
-
 	--| Returns
 
 	---@class addonPage : addonmanager
@@ -5712,131 +5043,16 @@ function wt.CreateAddonPage(t, ancestor, lite)
 	---@field SetAddon nil
 	local _ = {}
 
-		--[ Types ]
-
-		---Returns the type list of this widget
-		---@return { [typename_construct]: true, [typename_widget]: true, [typename_addonmanager]: true, [typename_addonPage]: true, }
-		function _:GetTypes() return {} end
-
-			---@alias typename_addonPage "AddonPage"
-
 		--[ Events ]
 
 		---@class addonPage_addListener : addonmanager_addListener
 		---@field [string] fun(handler: addonPage_handler, callIndex?: integer) Register a listener for a custom widget event
 		local addListener = {}
 
-			---Register a listener for a "changed" widget event
+		---Register a listener for a "changed" widget event
 			---@param handler addonPage_handler_changed Handler function to call on trigger
 			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
-			function _:AddListener_changed(handler, callIndex) end
+		function _:AddListener_changed(handler, callIndex) end
 
-			---Register a listener for an "enabled" widget event
-			---@param handler addonPage_handler_enabled Handler function to call on trigger
-			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
-			function _:AddListener_enabled(handler, callIndex) end
-end
-
-
---[[ CHAT COMMANDS ]]
-
----Create a non-GUI chatmanager instance and register a list of chat keywords and related commands for use
----@param keywords string[] List of addon-specific keywords to register to listen to when typed as slash commands
---- - ***Note:*** A slash character (`/`) will appended before each keyword specified here during registration, it doesn't need to be included.
----@param t? chatmanager_parameters Optional parameters
----@return CreateChatmanager_return_chatmanager chatmanager ***Default:*** `nil`
-function wt.CreateChatmanager(keywords, t)
-
-	--| Parameters
-
-	---Optional parameters
-	---@class chatmanager_parameters : widget_parameters
-	---@field commands? chatCommandData[] Indexed table with the list of commands to register under the specified `keywords`
-	---@field addon? uiAddon|addonmanager Namespace name or manager widget of the addon to use as branding for printed chat messages
-	---@field colors? chatCommandColors Color palette used when printing out default-formatted chat messages
-	---@field defaultHandler? fun(commandManager: chatmanager, command: string, ...: string) Default handler function to call when an unrecognized command is typed, executed before a help command is triggered, listing all registered commands<p>@*param* `commandManager` commandManager ― Reference to the command manager</p><p>@*param* `command` string ― The unrecognized command typed after the keyword (separated by a space character)</p><p>@*param* `...` string Payload of the command typed, any words following the command name separated by spaces (split, returned unpacked)</p>
-	---@field onWelcome? function Called when the welcome message with keyword hints is printed out
-
-		---@class chatCommandData
-		---@field command string Name of the slash command word (no spaces) to recognize after the keyword (separated by a space character)
-		---@field description? string|fun(): string Note to append to the first specified keyword and `command` in this command's line in the list printed out via the help command(s)
-		---@field handler? fun(manager: chatmanager, ...: string): result: boolean|nil, ...: any Function to be called when the specific command was recognized after being typed into chat<p>@*param* `...` string ― Payload of the command typed, any words following the command name separated by spaces split and returned one by one</p><p>@*return* `result`? boolean|nil ― Call <code>[<i>value</i>].onSuccess</code> if `true` or <code>[<i>value</i>].onError</code> if `false` (not nil) after the operation | ***Default:*** `nil` *(no response)*</p><p>@*return* `...` any ― Leftover arguments to be passed over to response handler scripts</p>
-		---@field success? string|fun(...: any): string Response message (or a function returning the message string) to print out on success after<code>commands[<i>value</i>].handler</code> returns with `true`<p>@*param* `...` any ― Leftover arguments passed over by the handler script</p>
-		---@field error? string|fun(...: any): string Response message (or a function returning the message string) to print out on error after<code>commands[<i>value</i>].handler</code> returns with `false` (not nil)<p>@*param* `...` any ― Any leftover arguments passed over by the handler script</p>
-		---@field onSuccess? fun(manager: chatmanager, ...: any) Function to call after<code>commands[<i>value</i>].handler</code> returns with `true` to handle a successful result (after `success` is printed)<p>@*param* `manager` chatCommandManager ― Reference to this chat command manager</p><p>@*param* `...` any ― Any leftover arguments returned by the handler script will be passed over</p>
-		---@field onError? fun(manager: chatmanager, ...: any) Function to call after<code>commands[<i>value</i>].handler</code> returns with `false` (not nil) to handle a failed result (after `error` is printed)<p>@*param* `manager` chatCommandManager ― Reference to this chat command manager</p><p>@*param* `...` any ― Any leftover arguments returned by the handler script will be passed over</p>
-		---@field hidden? boolean Skip printing this command when listing out chat commands on help | ***Default:*** `false`<ul><li>***Note:*** If `onHelp` is specified, it will still be called even if the command is hidden.</li></ul>
-		---@field help? boolean If `true`, call `chatCommandManager.help()` on trigger | ***Default:*** `false`
-		---@field onHelp? function Function to call after a specified help command has been triggered or an invalid command is typed with the specified keywords
-
-		---@class chatCommandColors
-		---@field title? color Color for the addon title used for branding chat messages | ***Default:*** `YELLOW_FONT_COLOR`
-		---@field content? color Color for chat message contents appended after the title (used for success & error responses) | ***Default:*** `WHITE_FONT_COLOR`
-		---@field command? color Used to color the registered chat commands when they are being listed | ***Default:*** `LIGHTBLUE_FONT_COLOR`
-		---@field description? color Used to color the description of registered chat commands when they are being listed | ***Default:*** `LIGHTGRAY_FONT_COLOR`
-
-	--| Returns
-
-	---***Default:*** `nil`
-	---@alias CreateChatmanager_return_chatmanager chatmanager|nil
-
-		---`Chatmanager` WidgetTools construct instance table
-		---@class chatmanager : construct
-		local _ = {}
-
-			---comment
-			---@return string
-			function GetKeywords() return "" end
-
-			---Set the command list of this chatmanager
-			---@param commands chatCommandData[] Array of commands to register under the chat keyword managed by this chatmanager
-			function _:SetCommands(commands) end
-
-			---Print out a formatted chat message
-			---@param message string Message content
-			---@param title? string Title to start the message with | ***Default:*** *(addon title)*<ul><li>***Note:*** If "IconTexture" is specified in the TOC file of `addon`, a logo will also be included at the start of the message.</li></ul>
-			---@param contentColor? chatCommandColorNames|color ***Default:*** `"content"`
-			---@param titleColor? chatCommandColorNames|color ***Default:*** `"title"`
-			function _:Print(message, title, titleColor, contentColor) end
-
-				---@alias chatCommandColorNames
-				---| "title"
-				---| "content"
-				---| "command"
-				---| "description"
-
-			--Print a welcome message with a hint about chat keywords
-			function _:Welcome() end
-
-			--Trigger a help command, listing all registered chat commands with their specified descriptions, calling their onHelp handlers
-			function _:Help() end
-
-			---Find and a specific command by its name and call its handler script
-			---***
-			---@param command string Name of the slash command word (no spaces)
-			---@param ... any Any further arguments are used as the payload of the command, passed over to its handler
-			---***
-			---@return boolean # Whether the command was found and the handler called successfully
-			function _:Trigger(command, ...) return false end
-
-			--[ Types ]
-
-			---Returns the type list of this widget
-			---@return { [typename_construct]: true, [typename_widget]: true, [typename_chatmanager]: true, }
-			function _:GetTypes() return {} end
-
-				---@alias typename_chatmanager "Chatmanager"
-
-			--[ Events ]
-
-			---Register a listener for a custom event to call the specified handler on trigger
-			---@param event eventTag Unique event identifier tag
-			---@param handler chatmanager_handler Called when a custom event is invoked
-			---@param callIndex? eventHandlerCallIndex Set when to call the handler function in the execution order | ***Default:*** *last position*
-			function _:AddListener(event, handler, callIndex) end
-
-			---Register a listener for an "enabled" event to call the specified handler on trigger
-			---@param handler chatmanager_handler_enabled Called when an "enabled" event is invoked after `chatmanager:SetEnabled(...)` was called
-			---@param callIndex? eventHandlerCallIndex Set when to call the handler function in the execution order | ***Default:*** *last position*
-			function _:AddListener_enabled(handler, callIndex) end
+	return _
 end

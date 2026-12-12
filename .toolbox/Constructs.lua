@@ -451,36 +451,36 @@ function protoBuilders.Chatmanager(chatmanager)
 		end
 	end
 
-	function chatmanager:Trigger(c, ...)
+	function chatmanager:Trigger(command, ...)
 		local commands = chatmanager_commands[self]
 
 		for i = 1, #commands do
-			local command = commands[i]
+			local commandData = commands[i]
 
-			if c == command.command then
-				local handler = command.handler
+			if command == commandData.command then
+				local handler = commandData.handler
 
 				if type(handler) == "function" then
 					local results = { handler(self, ...) }
 
 					if results[1] == true then
-						local success = command.success
+						local success = commandData.success
 						local message = type(success) == "function" and success(unpack(results, 2)) or success
 
 						if type(message) == "string" then chatmanager:Print(message) end
 
-						if command.onSuccess then command.onSuccess(self, unpack(results, 2)) end
+						if commandData.onSuccess then commandData.onSuccess(self, unpack(results, 2)) end
 					elseif results[1] == false then
-						local error = command.error
+						local error = commandData.error
 						local message = type(error) == "function" and error(unpack(results, 2)) or error
 
 						if type(message) == "string" then chatmanager:Print(message) end
 
-						if command.onError then command.onError(self, unpack(results, 2)) end
+						if commandData.onError then commandData.onError(self, unpack(results, 2)) end
 					end
 				end
 
-				if command.help then chatmanager:Help() end
+				if commandData.help then chatmanager:Help() end
 
 				return true
 			end
@@ -1200,7 +1200,7 @@ function wt.CreateContainer(t, ancestor, lite)
 
 	log(function() return typename .. " instance initialized: " .. w.ToString(container), wt.title .. ".CreateContainer" end)
 
-	return container
+	return container, typename
 end
 
 progenitors.CustomContainer = "Widget" ---@type typename_widget
@@ -2249,7 +2249,7 @@ end
 
 ---Initialize the Selectionmanager layer of an instance
 ---@param self selectionmanager
----@param t selectionmanager_parameters
+---@param t selectionmanager_parameters_base
 local function initializeSelectionmanager(self, t)
 	local typenameItem = "SelectionBinary" ---@type typename_selectionBinary
 
@@ -3632,7 +3632,7 @@ function wt.CreateMultiselectionmanager(t)
 		if new and not silent then multiselector.invoke.added(item) end
 	end
 
-	function multiselector.updateItems(newItems, silent)
+	function multiselector.UpdateItems(newItems, silent)
 		t.items = newItems
 
 		--Update the binary widgets
