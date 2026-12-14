@@ -601,7 +601,6 @@ end
 --[[ CONTAINER ]]
 
 ---@alias typename_container "Container"
-
 ---@alias typename_customContainer "CustomContainer"
 
 ---Create a basic GUI container instance
@@ -867,7 +866,6 @@ end
 --[ Button ]
 
 ---@alias typename_button "Button"
-
 ---@alias typename_customButton "CustomButton"
 
 ---Create a Blizzard button GUI frame instance with enhanced widget functionality
@@ -1248,9 +1246,7 @@ end
 --[ Toggle Button]
 
 ---@alias typename_checkbox "Checkbox"
-
 ---@alias typename_classicCheckbox "ClassicCheckbox"
-
 ---@alias typename_radiobutton "Radiobutton"
 
 ---Create a Blizzard checkbox GUI frame instance with enhanced widget functionality
@@ -1426,15 +1422,10 @@ end
 --[[ SELECTION ]]
 
 ---@alias typename_selectionmanager "Selectionmanager"
-
 ---@alias typename_anchorSelectionmanager "AnchorSelectionmanager"
-
 ---@alias typename_verticalitySelectionmanager "VerticalitySelectionmanager"
-
 ---@alias typename_horizontalitySelectionmanager "HorizontalitySelectionmanager"
-
 ---@alias typename_strataSelectionmanager "StrataSelectionmanager"
-
 ---@alias typename_fontSelectionmanager "FontSelectionmanager"
 
 ---Create a non-GUI selection datamanager widget instance (managing a set of binary datamanager child widgets) with integer (selection index) data management logic
@@ -2196,9 +2187,7 @@ end
 --[ Selector ]
 
 ---@alias typename_selector "Selector"
-
 ---@alias typename_dropdownSelector "DropdownSelector"
-
 ---@alias typename_specialRadiogroup "SpecialRadiogroup"
 
 ---Create a radio button selector GUI frame instance to pick one out of multiple options with enhanced widget functionality
@@ -2934,9 +2923,7 @@ end
 --[ Editbox]
 
 ---@alias typename_editbox "Editbox"
-
 ---@alias typename_customEditbox "CustomEditbox"
-
 ---@alias typename_multilineEditbox "MultilineEditbox"
 
 ---Create a default single-line Blizzard editbox GUI frame instance with enhanced widget functionality
@@ -3452,7 +3439,6 @@ end
 --[ Slider]
 
 ---@alias typename_slider "Slider"
-
 ---@alias typename_classicSlider "ClassicSlider"
 
 ---Create a Blizzard slider GUI frame instance with enhanced widget functionality
@@ -4283,7 +4269,6 @@ end
 --[ Settings Page ]
 
 ---@alias typename_settingsPage "SettingsPage"
-
 ---@alias typename_settingsCategory "SettingsCategory"
 
 ---Create an new settings page and add it to the Options menu
