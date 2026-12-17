@@ -1,16 +1,49 @@
---NOTE: Annotations are for development purposes only, providing live documentation via Lua Language Server. This file does not need to be loaded by the game client.
-
-----@meta constructs ---TODO REINSTATE
-
-
---[[ TOOLBOX ]]
+--@meta --NOTE: Annotations are for development purposes only, providing live documentation via Lua Language Server. This file does not need to be loaded by the game client.
 
 local wt = {} ---@class toolbox
 
-
 --[ Protoform Synthesis ]
 
----@alias rootTypename typename_construct
+---Shared behavioral object prototypes
+---@alias protoSynth_prototypes table<typename, construct>
+
+---Object type-unique prototype access metatable proxies
+---@alias protoSynth_protoProxies table<typename, { __index: construct, __metatable: typename }>
+
+---Prototype ancestry markers
+---@alias protoSynth_progenitors table<typename, typename>
+
+---One-shot prototype initializers
+---@class protoSynth_protoBuilders
+local protoBuilders = {}
+
+---Prototype typename ancestry sets
+---@alias protoSynth_typenames table<typename, table<typename, true>>
+
+---Get or build the root construct prototype
+---@alias protoSynth_getRoot fun(): { __index: construct, __metatable: rootTypename }, construct
+
+	---@alias rootTypename typename_construct
+
+---Get, re-type or create a new construct prototype, mutating a copy of its progenitor via its registered builder
+---@alias protoSynth_getBase fun(typename: typename): table, construct
+
+---Merge a construct prototype into another
+---@alias protoSynth_mergeBase fun(typename: typename, typenameMixin: typename)
+
+--[ Event System ]
+
+---Event builder utility
+---@alias eventSystem_addEvent fun(construct: construct, eventTag: eventTag): lockout: table<construct, true>, handlerList: table<construct, fun(self: construct, ...: any)[]>
+
+---Event listener registration utility
+---@alias eventSystem_addListeners fun(construct: construct, listeners: table<eventTag, { handler: function, callIndex: integer?, }[]>, events: eventTag[])
+
+---Internal event handler adder utility
+---@alias eventSystem_addInternal fun(typename: typename, internalsList: table<typename, fun(self: construct, silent?: boolean, ...: any)[]>, handler: fun(self: construct, silent?: boolean, ...: any))
+
+---Event dispatcher utility
+---@alias eventSystem_invoke fun(construct: construct, lockout: table<construct, true>, internalsList?: table<typename, fun(self: construct, silent?: boolean, ...: any)[]>, silent?: boolean, handlerList: table<construct, fun(self: construct, ...: any)[]>, ...: any)
 
 --[ Utilities ]
 
@@ -90,14 +123,34 @@ end
 
 ---@alias typename_construct "Construct"
 
+---@alias construct_name table<construct, string?>
+
+---@alias construct_handlers table<construct, table<eventTag, fun(self: construct, ...: any)[]>>
+
+---@alias construct_properties table<construct, table<any, any>>
+
+---Internal event handler registry
+---@alias construct_renamed table<typename, fun(self: construct, silent?: boolean, name: string)[]>?
+
+---Internal event handler registry
+---@alias construct_assigned table<typename, fun(self: construct, silent?: boolean, property: any, value: any)[]>?
+
+---Add construct "assigned" internal listener
+---@alias addInternal_construct_assigned fun(typename: typename, handler: fun(self: construct, silent?: boolean, property: any, value: any))
+
+---@class protoSynth_protoBuilders : { [typename_construct]: fun(construct: construct, typename: typename_construct) }
+
+---Initialize the Construct layer of an instance
+---@alias initialize_construct fun(self: construct, t: parameters_construct)
+
 ---Create a basic construct instance
----@param t construct_parameters
+---@param t parameters_construct
 ---@return construct
 function wt.CreateConstruct(t)
 
 	--| Parameters
 
-	---@class construct_parameters
+	---@class parameters_construct
 	---@field name? string Name tag to attach to this instance<ul><li>***Note:*** The name is not required to be a unique, use the object instance table reference itself as a unique session ID instead if needed.</li></ul>
 	---@field listeners? construct_listeners<construct> Table of key, value pairs of custom event tags and functions to assign as event handlers to call on trigger
 	---@field properties? table<any, any> Default list of custom instance properties, unique property key and value pairs to assign
@@ -220,17 +273,36 @@ end
 
 ---@alias typename_chatmanager "Chatmanager"
 
+---@alias chatmanager_keywords table<chatmanager, string[]>
+
+---@alias chatmanager_commands table<chatmanager, chatCommandData[]>
+
+---@alias chatmanager_colors table<chatmanager, table>
+
+---@alias chatmanager_title table<chatmanager, string>
+
+---@alias chatmanager_icon table<chatmanager, string>
+
+---@alias chatmanager_branding table<chatmanager, string>
+
+---@alias chatmanager_onWelcome table<chatmanager, function>
+
+---@class protoSynth_protoBuilders : { [typename_chatmanager]: fun(chatmanager: chatmanager, typename: typename_chatmanager) }
+
+---Initialize the Chatmanager layer of an instance
+---@alias initialize_chatmanager fun(self: chatmanager, t: parameters_chatmanager, keywords: any)
+
 ---Create a non-GUI chatmanager instance and register a list of chat keywords and related commands for use
 ---@param keywords string[] List of addon-specific keywords to register to listen to when typed as slash commands
 --- - ***Note:*** A slash character (`/`) will appended before each keyword specified here during registration, it doesn't need to be included.
----@param t? chatmanager_parameters Optional parameters
+---@param t? parameters_chatmanager Optional parameters
 ---@return CreateChatmanager_return_chatmanager chatmanager ***Default:*** `nil`
 function wt.CreateChatmanager(keywords, t)
 
 	--| Parameters
 
 	---Optional parameters
-	---@class chatmanager_parameters : widget_parameters
+	---@class parameters_chatmanager : parameters_widget
 	---@field commands? chatCommandData[] Indexed table with the list of commands to register under the specified `keywords`
 	---@field addon? uiAddon|addonmanager Namespace name or manager widget of the addon to use as branding for printed chat messages
 	---@field colors? chatCommandColors Color palette used when printing out default-formatted chat messages
@@ -305,15 +377,52 @@ end
 
 ---@alias typename_widget "Widget"
 
+---@alias widget_parent table<widget, widget?>
+
+---@alias widget_children table<widget, widget[]>
+
+---@alias widget_independent table<widget, true?>
+
+---@alias widget_enabled table<widget, true?>
+
+---@alias widget_dependencies table<widget, dependencyType[]>
+
+---@alias widget_dataDependencies table<widget, table<dependencyType, true|function>>
+
+---@alias widget_dependencyEvaluators table<widget, table<dependencyType, dependencyEvaluator>>
+
+---Internal event handler registry
+---@alias widget_parentEvent table<typename, fun(self: widget, silent?: boolean, parent: widget)[]>?
+
+---Internal event handler registry
+---@alias widget_childEvent table<typename, fun(self: widget, silent?: boolean, child: widget, removal: boolean?)[]>?
+
+---Internal event handler registry
+---@alias widget_enabledEvent table<typename, fun(self: widget, silent?: boolean, user: boolean)[]>?
+
+---Add widget "parent" internal listener
+---@alias addInternal_widget_parentEvent fun(typename: typename, handler: fun(self: widget, silent?: boolean, parent: widget))
+
+---Add widget "child" internal listener
+---@alias addInternal_widget_childEvent fun(typename: typename, handler: fun(self: widget, silent?: boolean, child: widget, removal: boolean?))
+
+---Add widget "enabled" internal listener
+---@alias addInternal_widget_enabledEvent fun(typename: typename, handler: fun(self: widget, silent?: boolean, user: boolean))
+
+---@class protoSynth_protoBuilders : { [typename_widget]: fun(construct: widget, typename: typename_widget) }
+
+---Initialize the Widget layer of an instance
+---@alias initialize_widget fun(self: widget, t: parameters_widget)
+
 ---Create a basic non-GUI parentable widget instance with typename, event callback, child widget, enabled state and dependency management logic
----@param t? widget_parameters Optional parameters
+---@param t? parameters_widget Optional parameters
 ---@return widget widget Reference to the new widget, utility functions and more wrapped in a widget table
 function wt.CreateWidget(t)
 
 	--| Parameters
 
 	---Optional parameters
-	---@class widget_parameters : construct_parameters, togglableObject
+	---@class parameters_widget : parameters_construct, togglableObject
 	---@field parent? widget Reference to the widget to set as the parent | ***Default:*** `nil` *no parent*
 	---@field independent? boolean If `true`, keep the enabled state of this widget unlinked from the enabled state of its parent (when parented) | ***Default:*** `false`
 	---@field childIndex? integer If set, add this widget at the specified order index in the current list of children of `parent` (if set) | ***Default:*** *last position*
@@ -498,19 +607,64 @@ end
 
 ---@alias typename_list "List"
 
+---@alias list_type table<list, typename>
+
+---@alias list_limited table<list, true?>
+
+---@alias list_parameters table<list, table<integer, table>>
+
+---@alias list_items table<list, widget[]>
+
+---@alias list_indexes table<widget, integer>
+
+---Internal event handler registry
+---@alias list_redefined table<typename, fun(self: list, silent?: boolean, typename: typename)[]>?
+
+---Internal event handler registry
+---@alias list_recounted table<typename, fun(self: list, silent?: boolean, count: integer, limited: boolean)[]>?
+
+---Internal event handler registry
+---@alias list_added table<typename, fun(self: list, silent?: boolean, item: widget, index: integer, new: boolean)[]>?
+
+---Internal event handler registry
+---@alias list_removed table<typename, fun(self: list, silent?: boolean, item: widget)[]>?
+
+---Internal event handler registry
+---@alias list_updated table<typename, fun(self: list, silent?: boolean)[]>?
+
+---Add list "redefined" internal listener
+---@alias addInternal_list_redefined fun(typename: typename, handler: fun(self: list, silent?: boolean, typename: typename))
+
+---Add list "recounted" internal listener
+---@alias addInternal_list_recounted fun(typename: typename, handler: fun(self: list, silent?: boolean, count: integer))
+
+---Add list "added" internal listener
+---@alias addInternal_list_added fun(typename: typename, handler: fun(self: list, silent?: boolean, item: widget, index: integer, new: boolean))
+
+---Add list "removed" internal listener
+---@alias addInternal_list_removed fun(typename: typename, handler: fun(self: list, silent?: boolean, item: widget))
+
+---Add list "updated" internal listener
+---@alias addInternal_list_updated fun(typename: typename, handler: fun(self: list, silent?: boolean))
+
+---@class protoSynth_protoBuilders : { [typename_list]: fun(list: list, typename: typename_list) }
+
+---Initialize the List layer of an instance
+---@alias initialize_list fun(self: list, t: parameters_list)
+
 ---Create a non-GUI list widget instance managing an ordered array of member items, assigning, creating, deactivating & reactivating child widgets of a specific type
----@param t? list_parameters Optional parameters
+---@param t? parameters_list Optional parameters
 ---@return list list Reference to the new list instance, utility functions and more wrapped in a widget table
 function wt.CreateList(t)
 
 	--| Parameters
 
 	---Optional parameters
-	---@class list_parameters : list_parameters_base, list_parameters_dynamic, widget_parameters
+	---@class parameters_list : parameters_list_base, parameters_list_dynamic, parameters_widget
 	---@field typename? typename Typename string to filter the children of this widget by to determine whether to assign them as list items
 
-		---@class list_parameters_base
-		---@field parameters? listItem_parameters Set of optional parameters to set specific items up with
+		---@class parameters_list_base
+		---@field parameters? parameters_listItem Set of optional parameters to set specific items up with
 		---@field listeners? list_listeners<list> Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 
 			---Set of optional parameters to set specific items up with
@@ -523,10 +677,10 @@ function wt.CreateList(t)
 			--- 			[1] = {
 			--- 				childIndex = 1,
 			--- 			}
-			--- 		} --[[ @as table<integer, widget_parameters> ]]
+			--- 		} --[[ @as table<integer, parameters_widget> ]]
 			--- 	}
 			--- 	```
-			---@alias listItem_parameters table<integer, construct_parameters>
+			---@alias parameters_listItem table<integer, parameters_construct>
 
 			---@class list_listeners<T> : widget_listeners<T>
 			---@field redefined? list_listener_recounted<T>[] Ordered list of functions to call when an "redefined" event is invoked after `list:Redefine(...)` was called
@@ -560,7 +714,7 @@ function wt.CreateList(t)
 
 					---@alias list_handler_updated<T> fun(self: T)
 
-		---@class list_parameters_dynamic
+		---@class parameters_list_dynamic
 		---@field count? integer Number of items to have in the list | ***Default:*** *no limit*
 
 	--| Returns
@@ -601,10 +755,11 @@ end
 --[[ CONTAINER ]]
 
 ---@alias typename_container "Container"
----@alias typename_customContainer "CustomContainer"
+
+---@class protoSynth_protoBuilders : { [typename_container]: fun(container: container, typename: typename_container) }
 
 ---Create a basic GUI container instance
----@param t? container_parameters Optional parameters
+---@param t? parameters_container Optional parameters
 ---@param lite? liteFlag If `false`, overrule Lite Mode and use full GUI functionality even when `WidgetToolsDB.lite` is `true` | ***Default:*** `true`
 ---@return container|widget container References to the new container [Frame](https://warcraft.wiki.gg/wiki/UIOBJECT_Frame), utility functions and more wrapped in a widget table
 function wt.CreateContainer(t, lite)
@@ -612,7 +767,7 @@ function wt.CreateContainer(t, lite)
 	--| Parameters
 
 	---Optional parameters
-	---@class container_parameters : widget_parameters, namedChildFrame, positionableScreenFrame, arrangeableFrame, visibleFrame, initializableContainerFrame, eventFrame
+	---@class parameters_container : parameters_widget, namedChildFrame, positionableScreenFrame, arrangeableFrame, visibleFrame, initializableContainerFrame, eventFrame
 	---@field name? frameName ***Default:*** `"Container"`
 	---@field append? boolean When setting the name, append `t.name` to the name of `t.parent` instead | ***Default:*** `true` if `t.name` ~= nil and `t.parent` ~= nil and `t.parent` ~= `UIParent`
 	---@field width? nonNegativeNumber ***Default:*** `t.parent` and *width of the parent frame* or `0`<ul><li>***Note:*** Setting to 0 will result in the frame not being placed on the screen.</li></ul>
@@ -651,8 +806,10 @@ function wt.CreateContainer(t, lite)
 	return _
 end
 
+---@alias typename_customContainer "CustomContainer"
+
 ---Create a basic GUI container instance with customizable UI elements
----@param t? customContainer_parameters Optional parameters
+---@param t? parameters_customContainer Optional parameters
 ---@param lite? liteFlag If `false`, overrule Lite Mode and use full GUI functionality even when `WidgetToolsDB.lite` is `true` | ***Default:*** `true`
 ---@return customContainer|widget container References to the new customizable container [Frame](https://warcraft.wiki.gg/wiki/UIOBJECT_Frame), utility functions and more wrapped in a widget table
 function wt.CreateCustomContainer(t, lite)
@@ -660,7 +817,7 @@ function wt.CreateCustomContainer(t, lite)
 	--| Parameters
 
 	---Optional parameters
-	---@class customContainer_parameters : container_parameters, backdropData
+	---@class parameters_customContainer : parameters_container, backdropData
 	---@field background? backdropBackgroundData_customContainer Table containing the parameters used for the background
 	---@field border? backdropBorderData_customContainer Table containing the parameters used for the border
 	---@field listeners? widget_listeners<customContainer> Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
@@ -723,7 +880,7 @@ end
 ---@alias typename_panel "Panel"
 
 ---Create a GUI container panel instance with customized panel UI
----@param t? panel_parameters Optional parameters
+---@param t? parameters_panel Optional parameters
 ---@param ancestor? customContainer Reference to an already existing custom container instance to turn into a panel instead of creating a new instance to mutate (reusing its own already set parameters retaining their current values)
 ---@param lite? liteFlag If `false`, overrule Lite Mode and use full GUI functionality even when `WidgetToolsDB.lite` is `true` | ***Default:*** `true`
 ---@return panel|widget panel References to the new panel [Frame](https://warcraft.wiki.gg/wiki/UIOBJECT_Frame), utility functions and more wrapped in a widget table
@@ -732,7 +889,7 @@ function wt.CreatePanel(t, ancestor, lite)
 	--| Parameters
 
 	---Optional parameters
-	---@class panel_parameters : customContainer_parameters, labeledChildFrame, describableFrame, positionableScreenFrame, arrangeableFrame, visibleFrame, backdropData, eventFrame
+	---@class parameters_panel : parameters_customContainer, labeledChildFrame, describableFrame, positionableScreenFrame, arrangeableFrame, visibleFrame, backdropData, eventFrame
 	---@field name? frameName ***Default:*** `"Panel"`
 	---@field width? nonNegativeNumber ***Default:*** `t.parent` and *width of the parent frame* - 20 or `0`
 	---@field height? nonNegativeNumber ***Default:*** `0`<ul><li>***Note:*** If content is added, arranged and `t.arrangeContent.resize` is `true`, the height will be set dynamically based on the calculated height of the content.</li></ul>
@@ -812,15 +969,27 @@ end
 
 ---@alias typename_action "Action"
 
+---@alias action_call table<action, fun(self: action, user?: boolean)>
+
+---@alias action_triggered table<typename, fun(self: action, silent?: boolean, user: boolean)[]>?
+
+---Add action "triggered" internal listener
+---@alias addInternal_action_triggered fun(typename: typename, handler: fun(self: action, silent?: boolean, user: boolean))
+
+---Initialize the Action layer of an instance
+---@alias initialize_action fun(self: action, t: parameters_action)
+
+---@class protoSynth_protoBuilders : { [typename_action]: fun(action: action, typename: typename_action) }
+
 ---Create a non-GUI action widget instance with custom trigger logic
----@param t? action_parameters Optional parameters
+---@param t? parameters_action Optional parameters
 ---@return action action Reference to the new action instance, utility functions and more wrapped in a widget table
 function wt.CreateAction(t, ancestor)
 
 	--| Parameters
 
 	---Optional parameters
-	---@class action_parameters : widget_parameters
+	---@class parameters_action : parameters_widget
 	---@field action? action_callback Function to call when the action is triggered
 	---@field listeners? action_listeners<action> Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 
@@ -866,10 +1035,9 @@ end
 --[ Button ]
 
 ---@alias typename_button "Button"
----@alias typename_customButton "CustomButton"
 
 ---Create a Blizzard button GUI frame instance with enhanced widget functionality
----@param t? actionButton_parameters Optional parameters
+---@param t? parameters_actionButton Optional parameters
 ---@param ancestor? action Reference to an already existing action instance to turn into a button instead of creating a new instance to mutate (reusing its own already set parameters retaining their current values)
 ---@param lite? liteFlag If `false`, overrule Lite Mode and use full GUI functionality even when `WidgetToolsDB.lite` is `true` | ***Default:*** `true`
 ---@return actionButton|action # References to the new [Button](https://warcraft.wiki.gg/wiki/UIOBJECT_Button), utility functions and more wrapped in a widget table
@@ -878,7 +1046,7 @@ function wt.CreateButton(t, ancestor, lite)
 	--| Parameters
 
 	---Optional parameters
-	---@class actionButton_parameters : action_parameters, labeledChildFrame, tooltipDescribableWidget, arrangeableFrame, positionableFrame, visibleFrame, eventFrame
+	---@class parameters_actionButton : parameters_action, labeledChildFrame, tooltipDescribableWidget, arrangeableFrame, positionableFrame, visibleFrame, eventFrame
 	---@field name? frameName ***Default:*** `"Button"`
 	---@field titleOffset? offsetData Offset the position of the label of the button
 	---@field width? nonNegativeNumber ***Default:*** `80`
@@ -919,8 +1087,10 @@ function wt.CreateButton(t, ancestor, lite)
 	return _
 end
 
+---@alias typename_customButton "CustomButton"
+
 ---Create a Blizzard button GUI frame instance with customizable UI elements and enhanced widget functionality
----@param t? customButton_parameters Optional parameters
+---@param t? parameters_customButton Optional parameters
 ---@param ancestor? action Reference to an already existing action instance to turn into a custom button instead of creating a new instance to mutate (reusing its own already set parameters retaining their current values)
 ---@param lite? liteFlag If `false`, overrule Lite Mode and use full GUI functionality even when `WidgetToolsDB.lite` is `true` | ***Default:*** `true`
 ---@return customButton|action # References to the new [Button](https://warcraft.wiki.gg/wiki/UIOBJECT_Button) (inheriting [BackdropTemplate](https://warcraft.wiki.gg/wiki/BackdropTemplate)), utility functions and more wrapped in a widget table
@@ -929,7 +1099,7 @@ function wt.CreateCustomButton(t, ancestor, lite)
 	--| Parameters
 
 	---Optional parameters
-	---@class customButton_parameters : actionButton_parameters, customizableObject
+	---@class parameters_customButton : parameters_actionButton, customizableObject
 	---@field font? labelFontOptions_small_highlight Table of the [FontObject](https://warcraft.wiki.gg/wiki/UIOBJECT_Font#List_of_Font_Objects) object names to be used for the label | ***Default:*** *small default Blizzard UI fonts*<ul><li>***Note:*** A new font object (or a modified copy of an existing one) can be created via <code><i>WidgetToolbox</i>.CreateFont(...)</code> (even within this table definition).</li></ul>
 	---@field listeners? action_listeners<customButton> Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 
@@ -957,15 +1127,49 @@ end
 
 ---@alias typename_datamanager "Datamanager"
 
+---@alias data_value table<datamanager, any>
+
+---@alias data_default table<datamanager, any>
+
+---@alias data_snapshot table<datamanager, any>
+
+---@alias data_reader table<datamanager, fun(): data: any>
+
+---@alias data_writer table<datamanager, fun(data: any)>
+
+---@alias data_instantSave table<datamanager, boolean?>
+
+---@alias datamanagement table<datamanager, settingsData>
+
+---@alias datamanager_changed table<typename, fun(self: datamanager, silent?: boolean, value: any, user: boolean)[]>? Internal event handler registry
+
+---@alias datamanager_loaded table<typename, fun(self: datamanager, silent?: boolean, success: boolean)[]>? Internal event handler registry
+
+---@alias datamanager_saved table<typename, fun(self: datamanager, silent?: boolean, success: boolean)[]>? Internal event handler registry
+
+---Add datamanager "changed" internal listener
+---@alias addInternal_datamanager_changed fun(typename: typename, handler: fun(self: datamanager, silent?: boolean, value: any, user: boolean))
+
+---Add datamanager "loaded" internal listener
+---@alias addInternal_datamanager_loaded fun(typename: typename, handler: fun(self: datamanager, silent?: boolean, success: boolean))
+
+---Add datamanager "saved" internal listener
+---@alias addInternal_datamanager_saved fun(typename: typename, handler: fun(self: datamanager, silent?: boolean, success: boolean))
+
+---@class protoSynth_protoBuilders : { [typename_datamanager]: fun(datamanager: datamanager, typename: typename_datamanager) }
+
+---Initialize the Datamanager layer of an instance
+---@alias initialize_datamanager fun(self: datamanager, t: parameters_datamanager)
+
 ---Create a non-GUI datamanager widget instance with generic data management logic
----@param t? datamanager_parameters Optional parameters
+---@param t? parameters_datamanager Optional parameters
 ---@return datamanager datamanager Reference to the new datamanager widget, utility functions and more wrapped in a widget table
 function wt.CreateDatamanager(t)
 
 	--| Parameters
 
 	---Optional parameters
-	---@class datamanager_parameters : widget_parameters
+	---@class parameters_datamanager : parameters_widget
 	---@field value? datamanager_value The starting state of the widget to set during initialization | ***Default:*** `t.data.reader()` or `t.default` if invalid
 	---@field default? datamanager_value_default Default value of the widget | ***Default:*** `nil`
 	---@field reader? datamanager_reader
@@ -1117,15 +1321,17 @@ end
 
 ---@alias typename_binary "Binary"
 
+---@class protoSynth_protoBuilders : { [typename_binary]: fun(binary: binary, typename: typename_binary) }
+
 ---Create a non-GUI binary datamanager widget instance with boolean data management logic
----@param t? binary_parameters Optional parameters
+---@param t? parameters_binary Optional parameters
 ---@return binary binary Reference to the new binary widget, utility functions and more wrapped in a widget table
 function wt.CreateBinary(t)
 
 	--| Parameters
 
 	---Optional parameters
-	---@class binary_parameters : datamanager_parameters
+	---@class parameters_binary : parameters_datamanager
 	---@field value? binary_value The starting state of the widget to set during initialization | ***Default:*** `t.data.reader()` or `t.default` if invalid
 	---@field default? binary_value_default Default value of the widget | ***Default:*** `false`
 	---@field reader? binary_reader
@@ -1246,11 +1452,9 @@ end
 --[ Toggle Button]
 
 ---@alias typename_checkbox "Checkbox"
----@alias typename_classicCheckbox "ClassicCheckbox"
----@alias typename_radiobutton "Radiobutton"
 
 ---Create a Blizzard checkbox GUI frame instance with enhanced widget functionality
----@param t? checkbox_parameters Optional parameters
+---@param t? parameters_checkbox Optional parameters
 ---@param ancestor? binary Reference to an already existing binary datamanager instance to turn into a checkbox instead of creating a new instance to mutate (reusing its own already set parameters retaining their current values)
 ---@param lite? liteFlag If `false`, overrule Lite Mode and use full GUI functionality even when `WidgetToolsDB.lite` is `true` | ***Default:*** `true`
 ---@return checkbox|binary # References to the new [CheckButton](https://warcraft.wiki.gg/wiki/UIOBJECT_CheckButton), its holder [Frame](https://warcraft.wiki.gg/wiki/UIOBJECT_Frame), utility functions and more wrapped in a widget table
@@ -1259,10 +1463,10 @@ function wt.CreateCheckbox(t, ancestor, lite)
 	--| Parameters
 
 	---Optional parameters
-	---@class checkbox_parameters : checkbox_parameters_base
+	---@class parameters_checkbox : parameters_checkbox_base
 	---@field font? labelFontOptions List of the [FontObject](https://warcraft.wiki.gg/wiki/UIOBJECT_Font#List_of_Font_Objects) object names to be used for the label | ***Default:*** *normal sized default Blizzard UI fonts*<ul><li>***Note:*** A new font object (or a modified copy of an existing one) can be created via <code><i>WidgetToolbox</i>.CreateFont(...)</code> (even within this table definition).</li></ul>
 
-		---@class checkbox_parameters_base : binary_parameters, labeledChildFrame, tooltipDescribableWidget, arrangeableFrame, positionableFrame, visibleFrame, eventFrame, tooltipDescribableSettingsWidget
+		---@class parameters_checkbox_base : parameters_binary, labeledChildFrame, tooltipDescribableWidget, arrangeableFrame, positionableFrame, visibleFrame, eventFrame, tooltipDescribableSettingsWidget
 		---@field name? frameName ***Default:*** `"Radio"`
 		---@field width? nonNegativeNumber ***Default:*** `t.label and 190 or t.height`
 		---@field height? nonNegativeNumber ***Default:*** `26`
@@ -1314,8 +1518,10 @@ function wt.CreateCheckbox(t, ancestor, lite)
 	return _
 end
 
+---@alias typename_classicCheckbox "ClassicCheckbox"
+
 ---Create a classic Blizzard checkbox GUI frame instance with enhanced widget functionality
----@param t? classicCheckbox_parameters Optional parameters
+---@param t? parameters_classicCheckbox Optional parameters
 ---@param ancestor? binary Reference to an already existing binary datamanager instance to turn into a classic checkbox instead of creating a new instance to mutate (reusing its own already set parameters retaining their current values)
 ---@param lite? liteFlag If `false`, overrule Lite Mode and use full GUI functionality even when `WidgetToolsDB.lite` is `true` | ***Default:*** `true`
 ---@return classicCheckbox|binary # References to the new [CheckButton](https://warcraft.wiki.gg/wiki/UIOBJECT_CheckButton), its holder [Frame](https://warcraft.wiki.gg/wiki/UIOBJECT_Frame), utility functions and more wrapped in a widget table
@@ -1324,7 +1530,7 @@ function wt.CreateClassicCheckbox(t, ancestor, lite)
 	--| Parameters
 
 	---Optional parameters
-	---@class classicCheckbox_parameters : checkbox_parameters_base
+	---@class parameters_classicCheckbox : parameters_checkbox_base
 	---@field listeners? datamanager_listeners<classicCheckbox, binary_value> Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 
 	--| Returns
@@ -1355,8 +1561,10 @@ function wt.CreateClassicCheckbox(t, ancestor, lite)
 	return _
 end
 
+---@alias typename_radiobutton "Radiobutton"
+
 ---Create a classic Blizzard radio button GUI frame instance with enhanced widget functionality
----@param t? radiobutton_parameters Optional parameters
+---@param t? parameters_radiobutton Optional parameters
 ---@param ancestor? binary Reference to an already existing binary datamanager instance to turn into a radio button instead of creating a new instance to mutate (reusing its own already set parameters retaining their current values)
 ---@param lite? liteFlag If `false`, overrule Lite Mode and use full GUI functionality even when `WidgetToolsDB.lite` is `true` | ***Default:*** `true`
 ---@return radiobutton|binary # References to the new [CheckButton](https://warcraft.wiki.gg/wiki/UIOBJECT_CheckButton), its holder [Frame](https://warcraft.wiki.gg/wiki/UIOBJECT_Frame), utility functions and more wrapped in a widget table
@@ -1365,7 +1573,7 @@ function wt.CreateRadiobutton(t, ancestor, lite)
 	--| Parameters
 
 	---Optional parameters
-	---@class radiobutton_parameters : checkbox_parameters
+	---@class parameters_radiobutton : parameters_checkbox
 	---@field width? nonNegativeNumber ***Default:***  `t.label and 180 or t.height`
 	---@field height? nonNegativeNumber ***Default:*** `18`
 	---@field clearable? boolean Whether this radio button should be clearable by right clicking on it or not | ***Default:*** `false`<ul><li>***Note:*** The radio button will be registered for `"RightButtonUp"` triggers to call "[OnClick](https://warcraft.wiki.gg/wiki/UIHANDLER_OnClick)" events with `button = "RightButton"`.</li></ul>
@@ -1422,14 +1630,13 @@ end
 --[[ SELECTION ]]
 
 ---@alias typename_selectionmanager "Selectionmanager"
----@alias typename_anchorSelectionmanager "AnchorSelectionmanager"
----@alias typename_verticalitySelectionmanager "VerticalitySelectionmanager"
----@alias typename_horizontalitySelectionmanager "HorizontalitySelectionmanager"
----@alias typename_strataSelectionmanager "StrataSelectionmanager"
----@alias typename_fontSelectionmanager "FontSelectionmanager"
+
+---@alias selection_clearable table<selectionmanager, boolean>
+
+---@class protoSynth_protoBuilders : { [typename_selectionmanager]: fun(selectionmanager: selectionmanager, typename: typename_selectionmanager) }
 
 ---Create a non-GUI selection datamanager widget instance (managing a set of binary datamanager child widgets) with integer (selection index) data management logic
----@param t? selectionmanager_parameters_base Optional parameters
+---@param t? parameters_selectionmanager_base Optional parameters
 ---@return selectionmanager selectionmanager Reference to the new selectionmanager widget, utility functions and more wrapped in a widget table
 function wt.CreateSelectionmanager(t)
 
@@ -1449,10 +1656,10 @@ function wt.CreateSelectionmanager(t)
 	--| Parameters
 
 	---Optional parameters
-	---@class selectionmanager_parameters : selectionmanager_parameters_base, list_parameters
+	---@class parameters_selectionmanager : parameters_selectionmanager_base, parameters_list
 	---@field clearable? boolean If `true`, the value of the selection should be clearable and allowed to be set to nil | ***Default:*** `false`
 
-		---@class selectionmanager_parameters_base : datamanager_parameters
+		---@class parameters_selectionmanager_base : parameters_datamanager
 		---@field items? string[]|integer List of names of all selectable options, or their count for sets of unnamed items | ***Default:*** `0` *(no items)*
 		---@field value? selectionmanager_value The index of the item to be set as selected during initialization | ***Default:*** `t.data.reader()` or `t.default` if invalid or `1` if `t.clearable` is `false`
 		---@field default? selectionmanager_value_default Default value of the widget | ***Default:*** `nil` *(no selection)* if `t.clearable` is `true` or `1` if not
@@ -1560,8 +1767,12 @@ function wt.CreateSelectionmanager(t)
 	return _
 end
 
+---@alias typename_anchorSelectionmanager "AnchorSelectionmanager"
+
+---@class protoSynth_protoBuilders : { [typename_anchorSelectionmanager]: fun(anchorSelectionmanager: anchorSelectionmanager, typename: typename_anchorSelectionmanager) }
+
 ---Create a non-GUI anchor selection datamanager widget instance (managing a set of binary datamanager child widgets) with anchor point data management logic
----@param t? anchorSelector_parameters Optional parameters
+---@param t? parameters_anchorSelector Optional parameters
 ---@return anchorSelectionmanager selectionmanager Reference to the new selectionmanager widget, utility functions and more wrapped in a widget table
 function wt.CreateAnchorSelectionmanager(t)
 
@@ -1578,7 +1789,7 @@ function wt.CreateAnchorSelectionmanager(t)
 		local function writer(data) end ---@cast writer +?
 
 	---Optional parameters
-	---@class anchorSelector_parameters : datamanager_parameters, selectionmanager_parameters
+	---@class parameters_anchorSelector : parameters_datamanager, parameters_selectionmanager
 	---@field listeners? anchorSelector_listeners|datamanager_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 	---@field getData? fun(): value: integer|anchorSelectorValueTypes|nil Utility called to read the data from storage (and convert, evaluate or modify it as needed)<p>@*return* `value` integer|AnchorPoint|JustifyH|JustifyV|FrameStrata|nil — The index or the value of the item to be set as selected ***Default:*** `nil` *(no selection)*</p>
 	---@field saveData? fun(value?: anchorSelectorValueTypes) Utility called to write the data to storage (and convert, evaluate or modify it as needed)<p>@*param* `value`? AnchorPoint|JustifyH|JustifyV|FrameStrata</p>
@@ -1684,8 +1895,12 @@ function wt.CreateAnchorSelectionmanager(t)
 	return _
 end
 
+---@alias typename_verticalitySelectionmanager "VerticalitySelectionmanager"
+
+---@class protoSynth_protoBuilders : { [typename_verticalitySelectionmanager]: fun(verticalitySelectionmanager: verticalitySelectionmanager, typename: typename_verticalitySelectionmanager) }
+
 ---Create a non-GUI verticality selection datamanager widget instance (managing a set of binary datamanager child widgets) with vertical text justification data management logic
----@param t? verticalitySelector_parameters Optional parameters
+---@param t? parameters_verticalitySelector Optional parameters
 ---@return verticalitySelectionmanager selectionmanager Reference to the new selectionmanager widget, utility functions and more wrapped in a widget table
 function wt.CreateVerticalitySelectionmanager(t)
 
@@ -1702,7 +1917,7 @@ function wt.CreateVerticalitySelectionmanager(t)
 		local function writer(data) end ---@cast writer +?
 
 	---Optional parameters
-	---@class verticalitySelector_parameters : datamanager_parameters, selectionmanager_parameters
+	---@class parameters_verticalitySelector : parameters_datamanager, parameters_selectionmanager
 	---@field listeners? verticalitySelector_listeners|datamanager_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 	---@field getData? fun(): value: integer|verticalitySelectorValueTypes|nil Utility called to read the data from storage (and convert, evaluate or modify it as needed)<p>@*return* `value` integer|AnchorPoint|JustifyH|JustifyV|FrameStrata|nil — The index or the value of the item to be set as selected ***Default:*** `nil` *(no selection)*</p>
 	---@field saveData? fun(value?: verticalitySelectorValueTypes) Utility called to write the data to storage (and convert, evaluate or modify it as needed)<p>@*param* `value`? AnchorPoint|JustifyH|JustifyV|FrameStrata</p>
@@ -1809,8 +2024,12 @@ function wt.CreateVerticalitySelectionmanager(t)
 	return _
 end
 
+---@alias typename_horizontalitySelectionmanager "HorizontalitySelectionmanager"
+
+---@class protoSynth_protoBuilders : { [typename_horizontalitySelectionmanager]: fun(horizontalitySelectionmanager: horizontalitySelectionmanager, typename: typename_horizontalitySelectionmanager) }
+
 ---Create a non-GUI horizontality selection datamanager widget instance (managing a set of binary datamanager child widgets) with horizontal text justification data management logic
----@param t? horizontalitySelector_parameters Optional parameters
+---@param t? parameters_horizontalitySelector Optional parameters
 ---@return horizontalitySelectionmanager selectionmanager Reference to the new selectionmanager widget, utility functions and more wrapped in a widget table
 function wt.CreateHorizontalitySelectionmanager(t)
 
@@ -1827,7 +2046,7 @@ function wt.CreateHorizontalitySelectionmanager(t)
 		local function writer(data) end ---@cast writer +?
 
 	---Optional parameters
-	---@class horizontalitySelector_parameters : datamanager_parameters, selectionmanager_parameters
+	---@class parameters_horizontalitySelector : parameters_datamanager, parameters_selectionmanager
 	---@field listeners? horizontalitySelector_listeners|datamanager_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 	---@field getData? fun(): value: integer|horizontalitySelectorValueTypes|nil Utility called to read the data from storage (and convert, evaluate or modify it as needed)<p>@*return* `value` integer|AnchorPoint|JustifyH|JustifyV|FrameStrata|nil — The index or the value of the item to be set as selected ***Default:*** `nil` *(no selection)*</p>
 	---@field saveData? fun(value?: horizontalitySelectorValueTypes) Utility called to write the data to storage (and convert, evaluate or modify it as needed)<p>@*param* `value`? AnchorPoint|JustifyH|JustifyV|FrameStrata</p>
@@ -1934,8 +2153,12 @@ function wt.CreateHorizontalitySelectionmanager(t)
 	return _
 end
 
+---@alias typename_strataSelectionmanager "StrataSelectionmanager"
+
+---@class protoSynth_protoBuilders : { [typename_strataSelectionmanager]: fun(strataSelectionmanager: strataSelectionmanager, typename: typename_strataSelectionmanager) }
+
 ---Create a non-GUI strata selection datamanager widget instance (managing a set of binary datamanager child widgets) with frame strata data management logic
----@param t? strataSelector_parameters Optional parameters
+---@param t? parameters_strataSelector Optional parameters
 ---@return strataSelectionmanager selectionmanager Reference to the new selectionmanager widget, utility functions and more wrapped in a widget table
 function wt.CreateStrataSelectionmanager(t)
 
@@ -1952,7 +2175,7 @@ function wt.CreateStrataSelectionmanager(t)
 		local function writer(data) end ---@cast writer +?
 
 	---Optional parameters
-	---@class strataSelector_parameters : datamanager_parameters, selectionmanager_parameters
+	---@class parameters_strataSelector : parameters_datamanager, parameters_selectionmanager
 	---@field listeners? strataSelector_listeners|datamanager_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 	---@field getData? fun(): value: integer|strataSelectorValueTypes|nil Utility called to read the data from storage (and convert, evaluate or modify it as needed)<p>@*return* `value` integer|AnchorPoint|JustifyH|JustifyV|FrameStrata|nil — The index or the value of the item to be set as selected ***Default:*** `nil` *(no selection)*</p>
 	---@field saveData? fun(value?: strataSelectorValueTypes) Utility called to write the data to storage (and convert, evaluate or modify it as needed)<p>@*param* `value`? AnchorPoint|JustifyH|JustifyV|FrameStrata</p>
@@ -2059,8 +2282,12 @@ function wt.CreateStrataSelectionmanager(t)
 	return _
 end
 
+---@alias typename_fontSelectionmanager "FontSelectionmanager"
+
+---@class protoSynth_protoBuilders : { [typename_fontSelectionmanager]: fun(fontSelectionmanager: fontSelectionmanager, typename: typename_fontSelectionmanager) }
+
 ---Create a non-GUI font selection datamanager widget instance (managing a set of binary datamanager child widgets) with font path data management logic
----@param t? fontSelector_parameters Optional parameters
+---@param t? parameters_fontSelector Optional parameters
 ---@return fontSelectionmanager selectionmanager Reference to the new selectionmanager widget, utility functions and more wrapped in a widget table
 function wt.CreateFontSelectionmanager(t)
 
@@ -2077,7 +2304,7 @@ function wt.CreateFontSelectionmanager(t)
 		local function writer(data) end ---@cast writer +?
 
 	---Optional parameters
-	---@class fontSelector_parameters : datamanager_parameters, selectionmanager_parameters
+	---@class parameters_fontSelector : parameters_datamanager, parameters_selectionmanager
 	---@field listeners? fontSelector_listeners|datamanager_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 	---@field getData? fun(): value: integer|fontSelectorValueTypes|nil Utility called to read the data from storage (and convert, evaluate or modify it as needed)<p>@*return* `value` integer|AnchorPoint|JustifyH|JustifyV|FrameStrata|nil — The index or the value of the item to be set as selected ***Default:*** `nil` *(no selection)*</p>
 	---@field saveData? fun(value?: fontSelectorValueTypes) Utility called to write the data to storage (and convert, evaluate or modify it as needed)<p>@*param* `value`? AnchorPoint|JustifyH|JustifyV|FrameStrata</p>
@@ -2187,11 +2414,9 @@ end
 --[ Selector ]
 
 ---@alias typename_selector "Selector"
----@alias typename_dropdownSelector "DropdownSelector"
----@alias typename_specialRadiogroup "SpecialRadiogroup"
 
 ---Create a radio button selector GUI frame instance to pick one out of multiple options with enhanced widget functionality
----@param t? selector_parameters Optional parameters
+---@param t? parameters_selector Optional parameters
 ---@param ancestor? selectionmanager Reference to an already existing selectionmanager instance to turn into a selector instead of creating a new instance to mutate (reusing its own already set parameters retaining their current values)
 ---@param lite? liteFlag If `false`, overrule Lite Mode and use full GUI functionality even when `WidgetToolsDB.lite` is `true` | ***Default:*** `true`
 ---@return selector|selectionmanager # References to the new [Frame](https://warcraft.wiki.gg/wiki/UIOBJECT_Frame), an array of its child [CheckButton](https://warcraft.wiki.gg/wiki/UIOBJECT_CheckButton) widget items, utility functions and more wrapped in a widget table
@@ -2200,7 +2425,7 @@ function wt.CreateSelector(t, ancestor, lite)
 	--| Parameters
 
 	---Optional parameters
-	---@class selector_parameters : selectionmanager_parameters_base, selectorFrame_parameters, selector_parameters_base
+	---@class parameters_selector : parameters_selectionmanager_base, parameters_selectorFrame, parameters_selector_base
 	---@field width? nonNegativeNumber The height is dynamically set to fit all items (and the title if set), the width may be specified | ***Default:*** *dynamically set to fit all columns of items* or `t.label` and 180 or 0 *(whichever is greater)*<ul><li>***Note:*** The width of each individual item will be set to `t.width` if `t.columns` is 1 and `t.width` is specified.</li></ul>
 	---@field items? string[]|integer List of names of all selectable options to be shown as the label of the toggle button representing the item within the selector container frame (if `t.labels` is `true`) or their count for sets of unnamed items | ***Default:*** `0`
 	---@field tooltips? itemTooltipTextData[] List of textlines to be added to the tooltip of the item displayed when mousing over the toggle button
@@ -2208,10 +2433,10 @@ function wt.CreateSelector(t, ancestor, lite)
 	---@field labels? boolean Whether or not to add the labels to the right of each newly created widget item | ***Default:*** `true`
 	---@field listeners? selectionmanager_listeners<selector, selectionmanager_value> Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 
-		---@class selectorFrame_parameters : labeledChildFrame, tooltipDescribableWidget, arrangeableFrame, positionableFrame, visibleFrame, eventFrame
+		---@class parameters_selectorFrame : labeledChildFrame, tooltipDescribableWidget, arrangeableFrame, positionableFrame, visibleFrame, eventFrame
 		---@field name? frameName ***Default:*** `"Selector"`
 
-		---@class selector_parameters_base : tooltipDescribableSettingsWidget
+		---@class parameters_selector_base : tooltipDescribableSettingsWidget
 		---@field clearable? boolean If `true`, the selection should be clearable by right clicking on its radio buttons, setting the selected value to nil | ***Default:*** `false`
 
 		---@class itemTooltipTextData : tooltipTextData
@@ -2317,8 +2542,10 @@ function wt.CreateSelector(t, ancestor, lite)
 	return _
 end
 
+---@alias typename_dropdownSelector "DropdownSelector"
+
 ---Create a dropdown radio button selector GUI frame instance to pick one out of multiple options with enhanced widget functionality
----@param t? dropdownSelector_parameters Optional parameters
+---@param t? parameters_dropdownSelector Optional parameters
 ---@param ancestor? selectionmanager Reference to an already existing selectionmanager instance to turn into a dropdown selector instead of creating a new instance to mutate (reusing its own already set parameters retaining their current values)
 ---@param lite? liteFlag If `false`, overrule Lite Mode and use full GUI functionality even when `WidgetToolsDB.lite` is `true` | ***Default:*** `true`
 ---@return dropdownSelector|selectionmanager # References to the new [Frame](https://warcraft.wiki.gg/wiki/UIOBJECT_Frame), an array of its child [CheckButton](https://warcraft.wiki.gg/wiki/UIOBJECT_CheckButton) widget items, a toggle [Button](https://warcraft.wiki.gg/wiki/UIOBJECT_Button), utility functions and more wrapped in a widget table
@@ -2327,7 +2554,7 @@ function wt.CreateDropdownSelector(t, ancestor, lite)
 	--| Parameters
 
 	---Optional parameters
-	---@class dropdownSelector_parameters : selector_parameters, widgetWidthValue, tooltipDescribableSettingsWidget
+	---@class parameters_dropdownSelector : parameters_selector, widgetWidthValue, tooltipDescribableSettingsWidget
 	---@field name? frameName ***Default:*** `"Dropdown"`
 	---@field width? nonNegativeNumber The width of the dropdown frame containing the toggle and (optionally) cycle buttons and the label (if `t.label` is `true`) | ***Default:*** `180`
 	---@field scrollThreshold? integer Number of items to show before changing the dropdown menu to be scrollable | ***Default:*** 15<ul><li>***Note:*** Scrollability does not change when the number of items change after the initial setup.</li></ul>
@@ -2435,10 +2662,12 @@ function wt.CreateDropdownSelector(t, ancestor, lite)
 	return _
 end
 
+---@alias typename_specialRadiogroup "SpecialRadiogroup"
+
 ---Create a special radio button selector GUI frame instance to pick an Anchor Point, a horizontal or vertical text alignment or Frame Strata value with enhanced widget functionality
 ---@param itemset CreateSpecialRadiogroup_param_itemset Specify what type of selector should be created
 --- - ***Note:*** Value is overwritten by `ancestor:GetItemset()` if a valid `selector` is provided.
----@param t? specialRadiogroup_parameters Optional parameters
+---@param t? parameters_specialRadiogroup Optional parameters
 ---@param ancestor? specialSelector Reference to an already existing special selector instance to turn into a special radio button selector instead of creating a new instance to mutate (reusing its own already set parameters retaining their current values)
 ---@param lite? liteFlag If `false`, overrule Lite Mode and use full GUI functionality even when `WidgetToolsDB.lite` is `true` | ***Default:*** `true`
 ---@return specialSelector|specialRadiogroup # References to the new [Frame](https://warcraft.wiki.gg/wiki/UIOBJECT_Frame), an array of its child [CheckButton](https://warcraft.wiki.gg/wiki/UIOBJECT_CheckButton) widget items, utility functions and more wrapped in a widget table
@@ -2451,7 +2680,7 @@ function wt.CreateSpecialRadiogroup(itemset, t, ancestor, lite)
 	---@alias CreateSpecialRadiogroup_param_itemset SpecialSelectorItemset?
 
 	---Optional parameters
-	---@class specialRadiogroup_parameters : specialSelector_parameters, selectorFrame_parameters, selector_parameters_base
+	---@class parameters_specialRadiogroup : parameters_specialSelector, parameters_selectorFrame, parameters_selector_base
 	---@field listeners? specialRadiogroup_listeners|specialSelector_listeners|datamanager_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 
 		---@class specialRadiogroup_listeners : specialSelector_listeners
@@ -2516,8 +2745,10 @@ end
 
 ---@alias typename_multiselectionmanager "Multiselectionmanager"
 
+---@class protoSynth_protoBuilders : { [typename_multiselectionmanager]: fun(multiselectionmanager: multiselectionmanager, typename: typename_multiselectionmanager) }
+
 ---Create a non-GUI multiselection datamanager widget instance (managing a set of binary datamanager child widgets) with boolean mask data management logic
----@param t? multiselectionmanager_parameters Optional parameters
+---@param t? parameters_multiselectionmanager Optional parameters
 ---@return multiselectionmanager multiselectionmanager Reference to the new multiselectionmanager widget, utility functions and more wrapped in a widget table
 function wt.CreateMultiselectionmanager(t)
 
@@ -2534,7 +2765,7 @@ function wt.CreateMultiselectionmanager(t)
 		local function writer(data) end ---@cast writer +?
 
 	---Optional parameters
-	---@class multiselectionmanager_parameters : datamanager_parameters
+	---@class parameters_multiselectionmanager : parameters_datamanager
 	---@field items? (selectionItemData|binary)[] Table containing subtables with data used to create item widgets, or already existing binary datamanagers
 	---@field limits? limitValues Parameters to specify the limits of the number of selectable items
 	---@field listeners? multiselectionmanager_listeners|datamanager_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
@@ -2700,7 +2931,7 @@ end
 ---@alias typename_multiselector "Multiselector"
 
 ---Create a multiple choice checkbox selector GUI frame instance to pick any amount out of a list of options with enhanced widget functionality
----@param t? multiselector_parameters Optional parameters
+---@param t? parameters_multiselector Optional parameters
 ---@param ancestor? multiselectionmanager Reference to an already existing multiselectionmanager instance to turn into a multiselector instead of creating a new instance to mutate (reusing its own already set parameters retaining their current values)
 ---@param lite? liteFlag If `false`, overrule Lite Mode and use full GUI functionality even when `WidgetToolsDB.lite` is `true` | ***Default:*** `true`
 ---@return multiselector|multiselectionmanager # References to the new [Frame](https://warcraft.wiki.gg/wiki/UIOBJECT_Frame), an array of its child [CheckButton](https://warcraft.wiki.gg/wiki/UIOBJECT_CheckButton) widget items, utility functions and more wrapped in a widget table
@@ -2709,7 +2940,7 @@ function wt.CreateMultiselector(t, ancestor, lite)
 	--| Parameters
 
 	---Optional parameters
-	---@class multiselector_parameters : multiselectionmanager_parameters, selectorFrame_parameters, tooltipDescribableSettingsWidget
+	---@class parameters_multiselector : parameters_multiselectionmanager, parameters_selectorFrame, tooltipDescribableSettingsWidget
 	---@field width? nonNegativeNumber The height is dynamically set to fit all items (and the title if set), the width may be specified | ***Default:*** *dynamically set to fit all columns of items* or `t.label` and 160 or 0 *(whichever is greater)*<ul><li>***Note:*** The width of each individual item will be set to `t.width` if `t.columns` is 1 and `t.width` is specified.</li></ul>
 	---@field items? selectionItemData[] Ordered set of item data used to set up checkbox children of the selectionmanager and the container frame, representing all selectable options
 	---@field labels? boolean Whether or not to add the labels to the right of each newly created widget item | ***Default:*** `true`
@@ -2819,8 +3050,17 @@ end
 
 --[[ TEXT ]]
 
+---@alias typename_textual "Textual"
+
+---@alias textual_color table<textual, color>
+
+---@class protoSynth_protoBuilders : { [typename_textual]: fun(textual: textual, typename: typename_textual) }
+
+---Initialize the Textual layer of an instance
+---@alias initialize_textual fun(self: textual, t: parameters_textual)
+
 ---Create a non-GUI textual datamanager widget instance with string data management logic
----@param t? textual_parameters Optional parameters
+---@param t? parameters_textual Optional parameters
 ---@return textual textual Reference to the new textual datamanager, utility functions and more wrapped in a widget table
 function wt.CreateTextual(t)
 
@@ -2837,7 +3077,7 @@ function wt.CreateTextual(t)
 		local function writer(text) end ---@cast writer +?
 
 	---Optional parameters
-	---@class textual_parameters : datamanager_parameters
+	---@class parameters_textual : parameters_datamanager
 	---@field color? color Apply the specified color to all text in the editbox (overriding all font objects set in `t.font`)
 	---@field listeners? datamanager_listeners<textual, textual_value> Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 	---@field value? string The starting text to be set during initialization | ***Default:*** `t.data.reader()` or `t.default` if invalid
@@ -2849,14 +3089,6 @@ function wt.CreateTextual(t)
 
 	---@class textual : datamanager
 	local _ = {}
-
-		--[ Types ]
-
-		---Returns the type list of this widget
-		---@return { [typename_construct]: true, [typename_widget]: true, [typename_datamanager]: true, [typename_textual]: true, }
-		function _:GetTypes() return {} end
-
-			---@alias typename_textual "Textual"
 
 		--[ Events ]
 
@@ -2923,11 +3155,9 @@ end
 --[ Editbox]
 
 ---@alias typename_editbox "Editbox"
----@alias typename_customEditbox "CustomEditbox"
----@alias typename_multilineEditbox "MultilineEditbox"
 
 ---Create a default single-line Blizzard editbox GUI frame instance with enhanced widget functionality
----@param t? editbox_parameters Optional parameters
+---@param t? parameters_editbox Optional parameters
 ---@param ancestor? textual Reference to an already existing textual datamanager instance to turn into an editbox instead of creating a new instance to mutate (reusing its own already set parameters retaining their current values)
 ---@param lite? liteFlag If `false`, overrule Lite Mode and use full GUI functionality even when `WidgetToolsDB.lite` is `true` | ***Default:*** `true`
 ---@return textualEditbox|textual # Reference to the new [EditBox](hhttps://warcraft.wiki.gg/wiki/UIOBJECT_EditBox), its holder [Frame](https://warcraft.wiki.gg/wiki/UIOBJECT_Frame), utility functions and more wrapped in a widget table
@@ -2936,7 +3166,7 @@ function wt.CreateEditbox(t, ancestor, lite)
 	--| Properties
 
 	---Optional parameters
-	---@class editbox_parameters : textual_parameters, labeledChildFrame, tooltipDescribableWidget, arrangeableFrame, positionableFrame, visibleFrame, eventFrame, tooltipDescribableSettingsWidget
+	---@class parameters_editbox : parameters_textual, labeledChildFrame, tooltipDescribableWidget, arrangeableFrame, positionableFrame, visibleFrame, eventFrame, tooltipDescribableSettingsWidget
 	---@field name? frameName ***Default:*** `"Textbox"`
 	---@field width? nonNegativeNumber ***Default:***  `180`
 	---@field height? nonNegativeNumber ***Default:*** `18`
@@ -3022,8 +3252,10 @@ function wt.CreateEditbox(t, ancestor, lite)
 	return _
 end
 
+---@alias typename_customEditbox "CustomEditbox"
+
 ---Create a single-line Blizzard editbox GUI frame instance with customizable UI elements and enhanced widget functionality
----@param t? customEditbox_parameters Optional parameters
+---@param t? parameters_customEditbox Optional parameters
 ---@param ancestor? textual Reference to an already existing textual datamanager instance to turn into a customizable editbox instead of creating a new instance to mutate (reusing its own already set parameters retaining their current values)
 ---@param lite? liteFlag If `false`, overrule Lite Mode and use full GUI functionality even when `WidgetToolsDB.lite` is `true` | ***Default:*** `true`
 ---@return customEditbox|textual # Reference to the new [EditBox](hhttps://warcraft.wiki.gg/wiki/UIOBJECT_EditBox), its holder [Frame](https://warcraft.wiki.gg/wiki/UIOBJECT_Frame), utility functions and more wrapped in a widget table
@@ -3032,7 +3264,7 @@ function wt.CreateCustomEditbox(t, ancestor, lite)
 	--| Properties
 
 	---Optional parameters
-	---@class customEditbox_parameters : editbox_parameters, customizableObject
+	---@class parameters_customEditbox : parameters_editbox, customizableObject
 	---@field listeners? customEditbox_listeners|textual_listeners|datamanager_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 
 		---@class customEditbox_listeners : textual_listeners
@@ -3092,8 +3324,10 @@ function wt.CreateCustomEditbox(t, ancestor, lite)
 	return _
 end
 
+---@alias typename_multilineEditbox "MultilineEditbox"
+
 ---Create a default multiline Blizzard editbox GUI frame instance with enhanced widget functionality
----@param t? multilineEditbox_parameters Optional parameters
+---@param t? parameters_multilineEditbox Optional parameters
 ---@param ancestor? textual Reference to an already existing textual datamanager instance to turn into a multiline editbox instead of creating a new instance to mutate (reusing its own already set parameters retaining their current values)
 ---@param lite? liteFlag If `false`, overrule Lite Mode and use full GUI functionality even when `WidgetToolsDB.lite` is `true` | ***Default:*** `true`
 ---@return multilineEditbox|textual # Reference to the new [EditBox](hhttps://warcraft.wiki.gg/wiki/UIOBJECT_EditBox), its holder [Frame](https://warcraft.wiki.gg/wiki/UIOBJECT_Frame), utility functions and more wrapped in a widget table
@@ -3102,7 +3336,7 @@ function wt.CreateMultilineEditbox(t, ancestor, lite)
 	--| Parameters
 
 	---Optional parameters
-	---@class multilineEditbox_parameters : editbox_parameters, scrollSpeedData
+	---@class parameters_multilineEditbox : parameters_editbox, scrollSpeedData
 	---@field width? nonNegativeNumber
 	---@field height? nonNegativeNumber
 	---@field charCount? boolean Show or hide the remaining number of characters | ***Default:*** `t.charLimit` > 0
@@ -3184,14 +3418,14 @@ end
 ---@alias typename_copybox "Copybox"
 
 ---Create a custom button with a toggled textline & editbox from which text can be copied
----@param t? copybox_parameters Optional parameters
+---@param t? parameters_copybox Optional parameters
 ---@return copybox copybox References to the new [Frame](https://warcraft.wiki.gg/wiki/UIOBJECT_Frame), its child widgets & their custom values, utility functions and more wrapped in a widget table
 function wt.CreateCopybox(t)
 
 	--| Parameters
 
 	---Optional parameters
-	---@class copybox_parameters : labeledChildFrame, tooltipDescribableWidget, arrangeableFrame, positionableFrame, visibleFrame
+	---@class parameters_copybox : labeledChildFrame, tooltipDescribableWidget, arrangeableFrame, positionableFrame, visibleFrame
 	---@field name? frameName ***Default:*** `"Copybox"`
 	---@field width? nonNegativeNumber ***Default:***  `180`
 	---@field height? nonNegativeNumber ***Default:*** `18`
@@ -3240,8 +3474,33 @@ end
 
 ---@alias typename_numeric "Numeric"
 
+---@alias numeric_limitMin table<numeric, number>
+
+---@alias numeric_limitMax table<numeric, number>
+
+---@alias numeric_step table<numeric, number>
+
+---@alias numeric_altStep table<numeric, number>
+
+---@alias numeric_hardStep table<numeric, boolean>
+
+---@alias numeric_minEvent table<typename, fun(self: numeric, silent?: boolean, limitMin: number)[]>? Internal event handler registry
+
+---@alias numeric_maxEvent table<typename, fun(self: numeric, silent?: boolean, limitMax: number)[]>? Internal event handler registry
+
+---Add numeric "min" internal listener
+---@alias addInternal_numeric_minEvent fun(typename: typename, handler: fun(self: numeric, silent?: boolean, limitMin: number))
+
+---Add numeric "max" internal listener
+---@alias addInternal_numeric_maxEvent fun(typename: typename, handler: fun(self: numeric, silent?: boolean, limitMax: number))
+
+---@class protoSynth_protoBuilders : { [typename_numeric]: fun(numeric: numeric, typename: typename_numeric) }
+
+---Initialize the Numeric layer of an instance
+---@alias initialize_numeric fun(self: numeric, t: parameters_numeric)
+
 ---Create a non-GUI numeric datamanager widget instance with number data management logic
----@param t? numeric_parameters Optional parameters
+---@param t? parameters_numeric Optional parameters
 ---@return numeric numeric Reference to the new numeric widget, utility functions and more wrapped in a widget table
 function wt.CreateNumeric(t)
 
@@ -3258,7 +3517,7 @@ function wt.CreateNumeric(t)
 		local function writer(data) end ---@cast writer +?
 
 	---Optional parameters
-	---@class numeric_parameters : datamanager_parameters
+	---@class parameters_numeric : parameters_datamanager
 	---@field fractional? integer If the value is fractional, display this many decimal digits | ***Default:*** *the most amount of digits present in the fractional part of* `t.min`, `t.max` *or* `t.step`
 	---@field min? number Lower numeric value limit | ***Range:*** (`any`, `t.max`) | ***Default:*** `0`
 	---@field max? number Upper numeric value limit | ***Range:*** (`t.min`, `any`) | ***Default:*** 100
@@ -3439,10 +3698,9 @@ end
 --[ Slider]
 
 ---@alias typename_slider "Slider"
----@alias typename_classicSlider "ClassicSlider"
 
 ---Create a Blizzard slider GUI frame instance with enhanced widget functionality
----@param t? slider_parameters Optional parameters
+---@param t? parameters_slider Optional parameters
 ---@param ancestor? numeric Reference to an already existing numeric datamanager instance to turn into a slider instead of creating a new instance to mutate (reusing its own already set parameters retaining their current values)
 ---@param lite? liteFlag If `false`, overrule Lite Mode and use full GUI functionality even when `WidgetToolsDB.lite` is `true` | ***Default:*** `true`
 ---@return numericSlider|numeric # References to the new [Slider](https://warcraft.wiki.gg/wiki/UIOBJECT_Slider), its holder [Frame](https://warcraft.wiki.gg/wiki/UIOBJECT_Frame), child widgets, utility functions and more wrapped in a widget table
@@ -3451,7 +3709,7 @@ function wt.CreateSlider(t, ancestor, lite)
 	--| Parameters
 
 	---Optional parameters
-	---@class slider_parameters : numeric_parameters, labeledChildFrame, tooltipDescribableWidget, arrangeableFrame, positionableFrame, widgetWidthValue, visibleFrame, eventFrame, tooltipDescribableSettingsWidget
+	---@class parameters_slider : parameters_numeric, labeledChildFrame, tooltipDescribableWidget, arrangeableFrame, positionableFrame, widgetWidthValue, visibleFrame, eventFrame, tooltipDescribableSettingsWidget
 	---@field name? frameName ***Default:*** `"Slider"`
 	---@field valuebox? boolean Whether or not should the slider have an [EditBox](https://warcraft.wiki.gg/wiki/UIOBJECT_EditBox) as a child to manually enter a precise value to move the slider to | ***Default:*** `true`
 	---@field listeners? slider_listeners|numeric_listeners|datamanager_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
@@ -3551,8 +3809,10 @@ function wt.CreateSlider(t, ancestor, lite)
 	return _
 end
 
+---@alias typename_classicSlider "ClassicSlider"
+
 ---Create a classic Blizzard slider GUI frame instance with enhanced widget functionality
----@param t? classicSlider_parameters Optional parameters
+---@param t? parameters_classicSlider Optional parameters
 ---@param ancestor? numeric Reference to an already existing numeric datamanager instance to turn into a classic slider instead of creating a new instance to mutate (reusing its own already set parameters retaining their current values)
 ---@param lite? liteFlag If `false`, overrule Lite Mode and use full GUI functionality even when `WidgetToolsDB.lite` is `true` | ***Default:*** `true`
 ---@return classicSlider|numeric # References to the new [Slider](https://warcraft.wiki.gg/wiki/UIOBJECT_Slider), its holder [Frame](https://warcraft.wiki.gg/wiki/UIOBJECT_Frame), child widgets, utility functions and more wrapped in a widget table
@@ -3561,7 +3821,7 @@ function wt.CreateClassicSlider(t, ancestor, lite)
 	--| Parameters
 
 	---Optional parameters
-	---@class classicSlider_parameters : slider_parameters
+	---@class parameters_classicSlider : parameters_slider
 	---@field sideButtons? boolean Whether or not to add increase/decrease buttons next to the slider to change the value by the increment set in `t.step` | ***Default:*** `true`
 	---@field listeners? classicSlider_listeners|numeric_listeners|datamanager_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 
@@ -3656,8 +3916,17 @@ end
 
 ---@alias typename_colormanager "Colormanager"
 
+---@alias colormanager_active table<colormanager, boolean>
+
+---@alias colormanager_onCancel table<colormanager, function>
+
+---@class protoSynth_protoBuilders : { [typename_colormanager]: fun(colormanager: colormanager, typename: typename_colormanager) }
+
+---Initialize the Colormanager layer of an instance
+---@alias initialize_colormanager fun(self: colormanager, t: parameters_colormanager)
+
 ---Create a non-GUI colormanager datamanager widget instance with color data management logic
----@param t? colormanager_parameters Optional parameters
+---@param t? parameters_colormanager Optional parameters
 ---@return colormanager colormanager Reference to the new color pick manager widget, utility functions and more wrapped in a widget table
 function wt.CreateColormanager(t)
 
@@ -3674,7 +3943,7 @@ function wt.CreateColormanager(t)
 		local function writer(data) end ---@cast writer +?
 
 	---Optional parameters
-	---@class colormanager_parameters : datamanager_parameters
+	---@class parameters_colormanager : parameters_datamanager
 	---@field listeners? colormanager_listeners|datamanager_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 	---@field onCancel? function The function to be called when the color change is cancelled (after calling `t.onColorUpdate`)
 	---@field getData? fun(): color: color|nil Utility called to read the data from storage (and convert, evaluate or modify it as needed)<p>@*return* `color` colorData|nil | ***Default:*** *opaque white:* `{ r = 1, g = 1, b = 1, a = 1 }`</p>
@@ -3794,7 +4063,7 @@ end
 ---@alias typename_colorpicker "Colorpicker"
 
 ---Create a color picker GUI frame instance with HEX(A) & RGB(A) input while utilizing the [ColorPickerFrame](https://warcraft.wiki.gg/wiki/Using_the_ColorPickerFrame) wheel
----@param t? colorpicker_parameters Optional parameters
+---@param t? parameters_colorpicker Optional parameters
 ---@param ancestor? colormanager Reference to an already existing color datamanager instance to turn into a colorpicker instead of creating a new instance to mutate (reusing its own already set parameters retaining their current values)
 ---@param lite? liteFlag If `false`, overrule Lite Mode and use full GUI functionality even when `WidgetToolsDB.lite` is `true` | ***Default:*** `true`
 ---@return colorpicker|colormanager # Reference to the new [Frame](https://warcraft.wiki.gg/wiki/UIOBJECT_Frame), utility functions and more wrapped in a widget table
@@ -3803,7 +4072,7 @@ function wt.CreateColorpicker(t, ancestor, lite)
 	--| Properties
 
 	---Optional parameters
-	---@class colorpicker_parameters : colormanager_parameters, labeledChildFrame, tooltipDescribableWidget, arrangeableFrame, positionableFrame, visibleFrame, eventFrame, tooltipDescribableSettingsWidget
+	---@class parameters_colorpicker : parameters_colormanager, labeledChildFrame, tooltipDescribableWidget, arrangeableFrame, positionableFrame, visibleFrame, eventFrame, tooltipDescribableSettingsWidget
 	---@field name? frameName ***Default:*** `"Colorpicker"`
 	---@field width? nonNegativeNumber The height is defaulted to 36, the width may be specified | ***Default:*** 120
 	---@field listeners? colorpicker_listeners|colormanager_listeners|datamanager_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
@@ -3876,8 +4145,10 @@ end
 
 ---@alias typename_positionmanager "Positionmanager"
 
+---@class protoSynth_protoBuilders : { [typename_positionmanager]: fun(positionmanager: positionmanager, typename: typename_positionmanager) }
+
 ---Create a non-GUI position datamanager widget instance with frame positioning data management logic
----@param t positionmanager_parameters Optional parameters
+---@param t parameters_positionmanager Optional parameters
 ---@return positionmanager positionmanager Reference to the new positionmanager widget, utility functions and more wrapped in a widget table
 function wt.CreatePositionmanager(t)
 
@@ -3894,7 +4165,7 @@ function wt.CreatePositionmanager(t)
 		local function writer(data) end ---@cast writer +?
 
 	---Optional parameters
-	---@class positionmanager_parameters : datamanager_parameters, settingsmanager_parameters
+	---@class parameters_positionmanager : parameters_datamanager, parameters_settingsmanager
 	t = { reader = reader, writer = writer, }
 
 	--| Returns
@@ -3915,7 +4186,7 @@ end
 ---@param getData fun(): table: positionPresetData|table Return a reference to the table within a SavedVariables(PerCharacter) addon database where data is committed to
 ---@param defaultData positionPresetData|table Reference to the table containing the default values<ul><li>***Note:*** The defaults table should contain values under matching keys to the values within *t.data.read()*.</li></ul>
 ---@param settingsData positionOptionsSettingsData|table Reference to the SavedVariables or SavedVariablesPerCharacter table where settings specifications are to be stored and loaded from<ul><li>***Note:*** A boolean value will be created under the key `keepInPlace` if it didn't already exist in this table.</li></ul>
----@param t positionManagement_parameters Optional parameters
+---@param t parameters_positionManagement Optional parameters
 ---@return positionPanel? table Components of the settings panel wrapped in a table | ***Default:*** `nil`
 function wt.CreatePositionOptions(addon, frame, getData, defaultData, settingsData, t)
 
@@ -3935,7 +4206,7 @@ function wt.CreatePositionOptions(addon, frame, getData, defaultData, settingsDa
 	---@field keepInPlace boolean If `true`, don't move `frame` when changing the anchor, update the offset values instead.
 
 	---Optional parameters
-	---@class positionManagement_parameters : settingsWidgetPanel_frame
+	---@class parameters_positionManagement : settingsWidgetPanel_frame
 	---@field presets? presetItemList Reference to the table containing `frame` position presets to be managed by settings widgets added when set
 	---@field setMovable? movabilityData_position When specified, set `frame` as movable, dynamically updating the position settings widgets when it's moved by the user
 	---@field dataManagement? settingsData_position Register the widgets to settings data management to be linked with the specified key under the specified category
@@ -4026,15 +4297,17 @@ end
 
 ---@alias typename_fontmanager "Fontmanager"
 
+---@class protoSynth_protoBuilders : { [typename_fontmanager]: fun(fontmanager: fontmanager, typename: typename_fontmanager) }
+
 ---Create a non-GUI font datamanager widget instance with font customization data management logic
----@param t fontmanager_parameters Optional parameters
+---@param t parameters_fontmanager Optional parameters
 ---@return fontmanager fontmanager Reference to the new fontmanager widget, utility functions and more wrapped in a widget table
 function wt.CreateFontmanager(t)
 
 	--| Parameters
 
 	---Optional parameters
-	---@class fontmanager_parameters : datamanager_parameters, settingsmanager_parameters
+	---@class parameters_fontmanager : parameters_datamanager, parameters_settingsmanager
 	---@field default? fontOptionsData Default value of the widget | ***Default:*** `false`
 
 		---@class fontOptionsData # defaultData
@@ -4064,14 +4337,14 @@ end
 ---@param textline FontString Reference to the text object to create font options for
 ---@param getData fun(): table: fontOptionsData Return a reference to the table within a SavedVariables(PerCharacter) addon database where data is committed to
 ---@param defaultData fontOptionsData Reference to the table containing the default values
----@param t fontManagement_parameters Optional parameters
+---@param t parameters_fontManagement Optional parameters
 ---@return fontPanel? table Components of the settings panel wrapped in a table | ***Default:*** `nil`
 function wt.CreateFontOptions(addon, textline, getData, defaultData, t)
 
 	--| Parameters
 
 	---Optional parameters
-	---@class fontManagement_parameters : settingsWidgetPanel_text
+	---@class parameters_fontManagement : settingsWidgetPanel_text
 	---@field colors? table<string, textColorInfo> Use this list of specifications to dictate what colors appear and how: their order and displayed name | ***Default:*** *none*<ul><li>***Note:*** If set, the default color of key "base" will be added if it's missing.</ul></li>
 	---@field dataManagement? settingsData_font Register the widgets to settings data management to be linked with the specified key under the specified category
 	---@field onChangeFont? function Function to call after the value of `panel.widgets.path` or `panel.widgets.size` was changed by the user or via settings data management before the base onChange handler is called built-in to the functionality of the settings panel template updating the position of `text`
@@ -4109,21 +4382,23 @@ end
 
 ---@alias typename_settingsmanager "Settingsmanager"
 
+---@class protoSynth_protoBuilders : { [typename_settingsmanager]: fun(settingsmanager: settingsmanager, typename: typename_settingsmanager) }
+
 ---Create a non-GUI settingsmanager widget instance
----@param t settingsmanager_parameters Optional parameters
+---@param t parameters_settingsmanager Optional parameters
 ---@return settingsmanager settingsmanager Reference to the new settingsmanager widget, utility functions and more wrapped in a widget table
 function wt.CreateSettingsmanager(t)
 
 	--| Parameters
 
 	---Optional parameters
-	---@class settingsmanager_parameters : settingsmanager_parameters_base, describableFrame, togglableObject, settingsCategoryData, settingsmanagerEvents, initializableOptionsContainer
+	---@class parameters_settingsmanager : parameters_settingsmanager_base, describableFrame, togglableObject, settingsCategoryData, settingsmanagerEvents, initializableOptionsContainer
 	---@field append? boolean When setting the name of the settings category page, append `t.name` after `addon` | ***Default:*** `true` if `t.name` ~= nil
 	---@field autoSave? boolean If `true`, automatically save the values of all widgets registered for settings data management under settings keys listed in `t.dataManagement.keys`, committing their data to storage via <code><i>WidgetToolbox</i>.SaveOptionsData(...)</code> | ***Default:*** `true` if `t.dataManagement.keys` ~= nil<ul><li>***Note:*** If `t.dataManagement.keys` is not set, the automatic load will not be executed even if this is set to `true`.</li></ul>
 	---@field autoLoad? boolean If `true`, automatically load all data to the widgets registered for settings data management under settings keys listed in `t.dataManagement.keys` from storage via <code><i>WidgetToolbox</i>.LoadOptionsData(...)</code> | ***Default:*** `true` if `t.dataManagement.keys` ~= nil<ul><li>***Note:*** If `t.dataManagement.keys` is not set, the automatic load will not be executed even if this is set to `true`.</li></ul>
 	---@field listeners? settingsmanager_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
 
-		---@class settingsmanager_parameters_base : widget_parameters
+		---@class parameters_settingsmanager_base : parameters_widget
 		---@field register? boolean|settingsPage If `true`, register the new page to the Settings panel as a parent category or a subcategory of an already registered parent category if a reference to an existing settings category parent page provided | ***Default:*** `false`<ul><li>***Note:*** The page can be registered later via <code><i>WidgetToolbox</i>.RegisterSettingsPage(...)</code>.</li></ul>
 		---@field name? frameName ***Default:*** `addon`
 		---@field title? string Text to be shown as the title of the settings page | ***Default:*** [`GetAddOnMetadata(addon, "title")`](https://warcraft.wiki.gg/wiki/API_C_AddOns.GetAddOnMetadata)
@@ -4269,10 +4544,9 @@ end
 --[ Settings Page ]
 
 ---@alias typename_settingsPage "SettingsPage"
----@alias typename_settingsCategory "SettingsCategory"
 
 ---Create an new settings page and add it to the Options menu
----@param t? settingsPage_parameters Optional parameters
+---@param t? parameters_settingsPage Optional parameters
 ---@param ancestor? settingsmanager Reference to an already existing settings datamanager instance to turn into a settings page instead of creating a new instance to mutate (reusing its own already set parameters retaining their current values)
 ---@return settingsPage|settingsmanager page Table containing references to the settings canvas [Frame](https://warcraft.wiki.gg/wiki/UIOBJECT_Frame), category page and utility functions
 function wt.CreateSettingsPage(t, ancestor)
@@ -4280,7 +4554,7 @@ function wt.CreateSettingsPage(t, ancestor)
 	--| Parameters
 
 	---Optional parameters
-	---@class settingsPage_parameters : settingsmanager_parameters_base, describableFrame, settingsCategoryData, settingsmanagerEvents, initializableOptionsContainer
+	---@class parameters_settingsPage : parameters_settingsmanager_base, describableFrame, settingsCategoryData, settingsmanagerEvents, initializableOptionsContainer
 	---@field append? boolean When setting the name of the settings category page, append `t.name` after `addon` | ***Default:*** `true` if `t.name` ~= nil
 	---@field icon? string Path to the texture file to use as the icon of this settings page | ***Default:*** *the addon's logo specified in its TOC file with the "IconTexture" tag*
 	---@field titleIcon? boolean Append `t.icon` to the title of the button of the setting page in the AddOns list of the Settings window as well | ***Default:*** `true` if `t.register == true`
@@ -4412,18 +4686,20 @@ function wt.CreateSettingsPage(t, ancestor)
 	return _
 end
 
+---@alias typename_settingsCategory "SettingsCategory"
+
 ---Create an new settings category with a parent page, its child pages, and set up shared settings data management for them
 ---@param addon uiAddon The name of the addon's folder (the addon namespace, not its displayed title) or its loaded index
----@param parent settingsPage_parameters|settingsPage Settings page creation parameters to create, or reference to an existing *unregistered* settings page to set as the parent page for the new category<ul><li>***Note:*** If the provided parent candidate page is already registered (containing a `category` value), it will be dismissed and no new category will be created at all.</li></ul>
----@param pages? settingsPage_parameters[]|settingsPage[] List of settings page creation parameters to create, or references to an existing *unregistered* settings pages to add as subcategories under `parent`<ul><li>***Note:*** Already registered pages (which contain a `category` value) will be skipped and won't be included in the new category.</li></ul>
----@param t? settingsCategory_parameters Optional parameters
+---@param parent parameters_settingsPage|settingsPage Settings page creation parameters to create, or reference to an existing *unregistered* settings page to set as the parent page for the new category<ul><li>***Note:*** If the provided parent candidate page is already registered (containing a `category` value), it will be dismissed and no new category will be created at all.</li></ul>
+---@param pages? parameters_settingsPage[]|settingsPage[] List of settings page creation parameters to create, or references to an existing *unregistered* settings pages to add as subcategories under `parent`<ul><li>***Note:*** Already registered pages (which contain a `category` value) will be skipped and won't be included in the new category.</li></ul>
+---@param t? parameters_settingsCategory Optional parameters
 ---@return settingsCategory|nil category Table containing references to settings pages and utility functions or nil if the specified `parent` was invalid
 function wt.CreateSettingsCategory(addon, parent, pages, t)
 
 	--| Parameters
 
 	---Optional parameters
-	---@class settingsCategory_parameters
+	---@class parameters_settingsCategory
 	---@field onLoad? fun(user: boolean) Called after the data of the settings widgets linked to all pages of this settings category has been loaded from storage<p>@*param* `user` boolean — Marking whether the call is due to a user interaction or not</p>
 	---@field onDefaults? fun(user: boolean) Called after settings data handled by all pages of this settings category has been restored to default values (for example when the "All Settings" option is clicked in the dialogue opened by clicking on the "Restore Defaults" button)<p>@*param* `user` boolean — Marking whether the call is due to a user interaction or not</p>
 
@@ -4451,13 +4727,15 @@ end
 
 ---@alias typename_profilemanager "Profilemanager"
 
+---@class protoSynth_protoBuilders : { [typename_profilemanager]: fun(profilemanager: profilemanager, typename: typename_profilemanager) }
+
 ---Create a non-GUI profilemanager widget instance with live database management and profile selection logic
 ---@param accountData CreateProfilemanager_param1 Reference to the account-bound SavedVariables addon database where profile data is to be stored
 	--- - ***Note:*** A subtable will be created under the key `profiles` if it doesn't already exist, any other keys will be removed (any possible old data will be recovered and incorporated into the active profile data).
 ---@param characterData CreateProfilemanager_param2 Reference to the character-specific SavedVariablesPerCharacter addon database where selected profiles are to be specified
 	--- - ***Note:*** An integer value will be created under the key `activeProfile` if it doesn't already exist in this table.
 ---@param defaultData CreateProfilemanager_param3 A static table containing all default settings values to be cloned when creating a new profile or resetting one
----@param t? profilemanager_parameters Optional parameters
+---@param t? parameters_profilemanager Optional parameters
 ---@return profilemanager|nil profilemanager Reference to the new profilemanager widget, utility functions and more wrapped in a widget table | ***Default:*** `nil`
 function wt.CreateProfilemanager(accountData, characterData, defaultData, t)
 
@@ -4490,7 +4768,7 @@ function wt.CreateProfilemanager(accountData, characterData, defaultData, t)
 	---| table
 
 	---Optional parameters
-	---@class profilemanager_parameters : widget_parameters
+	---@class parameters_profilemanager : parameters_widget
 	---@field category? string Category name to be used for identifying this group of profile data when modified in popups and chat messages | ***Default:*** `"Addon"`
 	---@field valueChecker? fun(key: number|string, value: any): boolean Helper function for validating values when checking profile data, returning `true` if the value is to be accepted as valid
 	---@field recoveryMap? table<string, recoveryData>|fun(tableToCheck: table, recoveredData: recoveredData): recoveryMap: table<string, recoveryData>|nil Static map or function returning a dynamically creatable map for removed but recoverable data
@@ -4694,7 +4972,7 @@ end
 ---@param defaultData CreateProfilemanager_param3 A static table containing all default settings values to be cloned when creating a new profile or resetting one
 ---@param settingsData CreateProfilesPage_param4 Reference to the SavedVariables or SavedVariablesPerCharacter table where settings specifications are to be stored and loaded from
 --- - ***Note:*** A boolean value will be created under the key `compactBackup` if it didn't already exist in this table.
----@param t? profilesPage_parameters Optional parameters
+---@param t? parameters_profilesPage Optional parameters
 ---@param ancestor? profilemanager Reference to an already existing profile datamanager instance to turn into a profile management settings page instead of creating a new instance to mutate (reusing its own already set parameters retaining their current values)
 ---@param lite? liteFlag If `false`, overrule Lite Mode and use full GUI functionality even when `WidgetToolsDB.lite` is `true` | ***Default:*** `true`
 ---@return profilemanager|profilesPage|nil profilesPage Table containing references to the settings page, settings widgets grouped in subtables and utility functions by category | ***Default:*** `nil`
@@ -4712,7 +4990,7 @@ function wt.CreateProfilesPage(accountData, characterData, defaultData, settings
 		---@field compactBackup boolean Whether to skip including additional white spaces to the backup string for more readability
 
 	---Optional parameters
-	---@class profilesPage_parameters : profilemanager_parameters, settingsmanager_parameters_base, settingsmanagerEvents
+	---@class parameters_profilesPage : parameters_profilemanager, parameters_settingsmanager_base, settingsmanagerEvents
 	---@field name? frameName ***Default:*** `"Profiles"`
 	---@field title? string Text to be shown as the title of the settings page | ***Default:*** `"Data Management"`
 	---@field description? string Text to be shown as the description below the title of the settings page | ***Default:*** *describing profiles & backup*
@@ -4832,15 +5110,17 @@ end
 
 ---@alias typename_addonmanager "Addonmanager"
 
+---@class protoSynth_protoBuilders : { [typename_addonmanager]: fun(addonmanager: addonmanager, typename: typename_addonmanager) }
+
 ---Create a non-GUI addonmanager instance providing extended utility on top of Blizzard's [C_AddOns](https://warcraft.wiki.gg/wiki/World_of_Warcraft_API#AddOns) & [C_AddOnProfiler](https://warcraft.wiki.gg/wiki/World_of_Warcraft_API#AddOnProfiler) API collections
----@param t? addonmanager_parameters Optional parameters
+---@param t? parameters_addonmanager Optional parameters
 ---@return addonmanager addonmanager Reference to the new addonmanager instance, utility functions and more wrapped in a construct table
 function wt.CreateAddonmanager(t)
 
 	--| Parameters
 
 	---Optional parameters
-	---@class addonmanager_parameters : widget_parameters
+	---@class parameters_addonmanager : parameters_widget
 	---@field addon? uiAddon If a valid addon namespace name (its folder name, not the displayed title) or its loaded index is provided, load the metadata for it into the new addonmanager immediately | ***Default:*** *no addon, empty addonmanager*
 	---@field changelog? { [table[]] : string[] } String arrays nested in subtables representing a version containing the raw changelog data, lines of text with formatting directives included<ul><li>***Note:*** The first line is expected to be the title containing the version number and/or the date of release.</li><li>***Note:*** Version tables are expected to be listed in ascending order by date of release (latest release last).</li><li>***Examples:***<ul><li>**Title formatting - version title:** `#V_`*Title text*`_#` (*it will appear as:* • Title text)</li><li>**Color formatting - highlighted text:** `#H_`*text to be colored*`_#` (*it will be colored white*)</li><li>**Color formatting - new updates:** `#N_`*text to be colored*`_#` (*it will be colored with:* #FF66EE66)</li><li>**Color formatting - fixes:** `#F_`*text to be colored*`_#` (*it will be colored with:* #FFEE4444)</li><li>**Color formatting - changes:** `#C_`*text to be colored*`_#` (*it will be colored with:* #FF8888EE)</li><li>**Color formatting - note:** `#O_`*text to be colored*`_#` (*it will be colored with:* #FFEEEE66)</li></ul></li></ul>
 	---@field listeners? addonmanager_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger
@@ -4995,7 +5275,7 @@ end
 ---@alias typename_addonPage "AddonPage"
 
 ---Create and set up a new static settings page with read-only addon about info
----@param t? addonPage_parameters Optional parameters
+---@param t? parameters_addonPage Optional parameters
 ---@param ancestor? addonmanager Reference to an already existing addonmanager instance to turn into an addon about settings page instead of creating a new instance to mutate (reusing its own already set parameters retaining their current values)
 --- - ***Note:*** If an empty Addonmanager is provided with no addon set (even if `t.addon` is set), the settings page will not be created and `addonmanager` is returned.
 --- - ***Note:*** If the settings page is created, `addonmanager` will be turned to readn-only (along with the settings page), disabling its `SetAddon(...)` call.
@@ -5006,7 +5286,7 @@ function wt.CreateAddonPage(t, ancestor, lite)
 	--| Parameters
 
 	---Optional parameters
-	---@class addonPage_parameters : settingsmanager_parameters_base, addonmanager_parameters
+	---@class parameters_addonPage : parameters_settingsmanager_base, parameters_addonmanager
 	---@field description? string Text to be shown as the description below the title of the settings page | ***Default:*** [`GetAddOnNotes(addon)`](https://warcraft.wiki.gg/wiki/API_C_AddOns.GetAddOnNotes)
 	---@field static? boolean If `true`, disable the "Restore Defaults" & "Revert Changes" buttons | ***Default:*** `true`
 	---@field listeners? addonPage_listeners|addonmanager_listeners|widget_listeners Table of key, value pairs of custom widget event tags and functions to assign as event handlers to call on trigger

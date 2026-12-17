@@ -12,18 +12,15 @@ local cc = C_ColorUtil.WrapTextInColorCode
 
 --[ Protoform Synthesis ]
 
-local prototypes = {} ---@type table<typename, construct> Shared behavioral object prototypes
-local protoProxies ---@type table<typename, { __index: construct, __metatable: typename }> Object type-unique prototype access metatable proxies
+local prototypes = {} ---@type protoSynth_prototypes
+local protoProxies ---@type protoSynth_protoProxies
 
-local progenitors, protoBuilders
-progenitors = {} ---@type table<typename, typename> Prototype ancestry markers
-protoBuilders = {} ---@type table<typename, fun(base: construct, typename: typename)> One-shot prototype initializers
+local progenitors = {} ---@type protoSynth_progenitors
+local protoBuilders = {} ---@type protoSynth_protoBuilders
 
-local typenames ---@type table<typename, table<typename, true>> Prototype typename ancestry sets
+local typenames ---@type protoSynth_typenames
 
----Get or build the root construct prototype
----@return { __index: construct, __metatable: rootTypename }, construct
-local function getRoot()
+local function getRoot() ---@type protoSynth_getRoot
 	local typename = "Construct" ---@type rootTypename
 	local root = prototypes[typename]
 
@@ -57,10 +54,7 @@ local function getRoot()
 	return proxy, root
 end
 
----Get, re-type or create a new construct prototype, mutating a copy of its progenitor into the new variant via its registered builder
----@param typename typename
----@return table, construct
-local function getBase(typename)
+local function getBase(typename) ---@type protoSynth_getBase
 	local base = prototypes[typename]
 
 	if base then return protoProxies[typename], base end
@@ -108,10 +102,7 @@ local function getBase(typename)
 	return proxy, base
 end
 
----Merge a construct prototype into another
----@param typename typename
----@param typenameMixin typename
-local function mergeBase(typename, typenameMixin)
+local function mergeBase(typename, typenameMixin) ---@type protoSynth_mergeBase
 	local base = prototypes[typename]
 	local mixin = prototypes[typenameMixin]
 	local _
@@ -130,32 +121,9 @@ local function mergeBase(typename, typenameMixin)
 	log(function() return typenameMixin .. " base merged into the main " .. typename .. " base: " .. w.ToString(base), wt.title .. " mergeBase" end)
 end
 
---[ Utilities ]
+--[ Event System ]
 
-wt.clipboard = {}
-
-function wt.IsType(object, typename)
-	if type(object) ~= "table" or type(object.IsType) ~= "function" then return false end
-	return object:IsType(typename)
-end
-
-
---[[ CONSTRUCT ]]
-
-local construct_name ---@type table<construct, string?>
-
-local construct_handlers ---@type table<construct, table<eventTag, fun(self: construct, ...: any)[]>>
-local construct_properties ---@type table<construct, table<any, any>>
-
-local construct_renamed ---@type table<typename, fun(self: construct, silent?: boolean, name: string)[]>? Internal event handler registry
-local construct_assigned ---@type table<typename, fun(self: construct, silent?: boolean, property: any, value: any)[]>? Internal event handler registry
-
----Event builder utility
----@param construct construct
----@param eventTag eventTag
----@return table<construct, true> lockout
----@return table<construct, fun(self: construct, ...: any)[]> handlerList
-local function addEvent(construct, eventTag)
+local function addEvent(construct, eventTag) ---@type eventSystem_addEvent
 	local lockout = {}
 	local handlerList = {}
 
@@ -175,11 +143,7 @@ local function addEvent(construct, eventTag)
 	return lockout, handlerList
 end
 
----Event listener registration utility
----@param construct construct
----@param listeners table<eventTag, { handler: function, callIndex: integer?, }[]>
----@param events eventTag[]
-local function addListeners(construct, listeners, events)
+local function addListeners(construct, listeners, events) ---@type eventSystem_addListeners
 	if type(listeners) ~= "table" then return end
 
 	for i = 1, #events do
@@ -194,11 +158,7 @@ local function addListeners(construct, listeners, events)
 	end
 end
 
----Internal event handler adder utility
----@param typename typename
----@param internalsList table<typename, fun(self: construct, silent?: boolean, ...: any)[]>
----@param handler fun(self: construct, silent?: boolean, ...: any)
-local function addInternal(typename, internalsList, handler)
+local function addInternal(typename, internalsList, handler) ---@type eventSystem_addInternal
 	local internals = internalsList[typename]
 
 	if not internals then internals = {} end
@@ -206,14 +166,7 @@ local function addInternal(typename, internalsList, handler)
 	table.insert(internals, handler)
 end
 
----Event dispatcher utility
----@param construct construct
----@param lockout table<construct, true>
----@param internalsList? table<typename, fun(self: construct, silent?: boolean, ...: any)[]>
----@param silent? boolean
----@param handlerList table<construct, fun(self: construct, ...: any)[]>
----@param ... any
-local function invoke(construct, lockout, internalsList, silent, handlerList, ...)
+local function invoke(construct, lockout, internalsList, silent, handlerList, ...) ---@type eventSystem_invoke
 	local handlers = not silent and handlerList[construct]
 
 	if lockout[construct] or (not internalsList and not handlers) then return end
@@ -231,17 +184,32 @@ local function invoke(construct, lockout, internalsList, silent, handlerList, ..
 	lockout[construct] = nil
 end
 
----Add construct "assigned" internal listener
----@param typename typename
----@param handler fun(self: construct, silent?: boolean, property: any, value: any)
-local function addInternal_construct_assigned(typename, handler)
+--[ Utilities ]
+
+wt.clipboard = {}
+
+function wt.IsType(object, typename)
+	if type(object) ~= "table" or type(object.IsType) ~= "function" then return false end
+	return object:IsType(typename)
+end
+
+
+--[[ CONSTRUCT ]]
+
+local construct_name ---@type construct_name
+
+local construct_handlers ---@type construct_handlers
+local construct_properties ---@type construct_properties
+
+local construct_renamed ---@type construct_renamed
+local construct_assigned ---@type construct_assigned
+
+local function addInternal_construct_assigned(typename, handler) ---@type addInternal_construct_assigned
 	if not construct_assigned then construct_assigned = {} end
 
 	addInternal(typename, construct_assigned, handler)
 end
 
----Build the Construct prototype
----@param construct construct
 function protoBuilders.Construct(construct)
 
 	--[ Types ]
@@ -249,7 +217,7 @@ function protoBuilders.Construct(construct)
 	function construct:GetTypes() return w.Clone(typenames[getmetatable(self)]) end
 	function construct:IsType(type) return typenames[getmetatable(self)][type] == true end
 
-	--[ Events ]
+	--[ Custom Events ]
 
 	construct_handlers = {}
 
@@ -317,10 +285,7 @@ function protoBuilders.Construct(construct)
 	end
 end
 
----Initialize the Construct layer of an instance
----@param self construct
----@param t construct_parameters
-local function initializeConstruct(self, t)
+local function initialize_construct(self, t) ---@type initialize_construct
 
 	--[ Name ]
 
@@ -360,7 +325,7 @@ function wt.CreateConstruct(t)
 
 	if type(t) ~= "table" then t = {}  end
 
-	initializeConstruct(construct, t)
+	initialize_construct(construct, t)
 
 	log(function() return "Construct instance initialized: " .. w.ToString(construct), wt.title .. ".CreateConstruct" end)
 
@@ -370,17 +335,17 @@ end
 
 --[[ CHAT COMMANDS ]]
 
-local chatmanager_keywords ---@type table<chatmanager, string[]>
-local chatmanager_commands ---@type table<chatmanager, chatCommandData[]>
-local chatmanager_colors ---@type table<chatmanager, table>
-local chatmanager_title ---@type table<chatmanager, string>
-local chatmanager_icon ---@type table<chatmanager, string>
-local chatmanager_branding ---@type table<chatmanager, string>
+progenitors.Chatmanager = "Construct" ---@type typename_construct
 
-local chatmanager_onWelcome ---@type table<chatmanager, function>
+local chatmanager_keywords ---@type chatmanager_keywords
+local chatmanager_commands ---@type chatmanager_commands
+local chatmanager_colors ---@type chatmanager_colors
+local chatmanager_title ---@type chatmanager_title
+local chatmanager_icon ---@type chatmanager_icon
+local chatmanager_branding ---@type chatmanager_branding
 
----Build the Chatmanager prototype
----@param chatmanager chatmanager
+local chatmanager_onWelcome ---@type chatmanager_onWelcome
+
 function protoBuilders.Chatmanager(chatmanager)
 	if not chatmanager_keywords then chatmanager_keywords = {} end
 	if not chatmanager_commands then chatmanager_commands = {} end
@@ -490,11 +455,7 @@ function protoBuilders.Chatmanager(chatmanager)
 	end
 end
 
----Initialize the Chatmanager layer of an instance
----@param self chatmanager
----@param t chatmanager_parameters
----@param keywords any
-local function initializeChatmanager(self, t, keywords)
+local function initialize_chatmanager(self, t, keywords) ---@type initialize_chatmanager
 	self:SetCommands(t.commands)
 
 	if type(chatmanager_onWelcome[self]) == "function" then chatmanager_onWelcome[self] = t.onWelcome end
@@ -564,15 +525,14 @@ local function initializeChatmanager(self, t, keywords)
 	end
 end
 
-progenitors.Chatmanager = "Construct" ---@type typename_construct
 function wt.CreateChatmanager(keywords, t)
 	local typename = "Chatmanager" ---@type typename_chatmanager
 	local chatmanager = setmetatable({}, getBase(typename)) ---@cast chatmanager chatmanager
 
 	if type(t) ~= "table" then t = {}  end
 
-	initializeConstruct(chatmanager, t)
-	initializeChatmanager(chatmanager, t, keywords)
+	initialize_construct(chatmanager, t)
+	initialize_chatmanager(chatmanager, t, keywords)
 
 	log(function() return typename .. " instance initialized: " .. w.ToString(chatmanager), wt.title .. ".CreateChatmanager" end)
 
@@ -582,42 +542,35 @@ end
 
 --[[ WIDGET ]]
 
-local widget_parent ---@type table<widget, widget?>
-local widget_children ---@type table<widget, widget[]>
-local widget_independent ---@type table<widget, true?>
+progenitors.Widget = "Construct" ---@type typename_construct
 
-local widget_enabled ---@type table<widget, true?>
+local widget_parent ---@type widget_parent
+local widget_children ---@type widget_children
+local widget_independent ---@type widget_independent
 
-local widget_dependencies ---@type table<widget, dependencyType[]>
-local widget_dataDependencies ---@type table<widget, table<dependencyType, true|function>>
-local widget_dependencyEvaluators ---@type table<widget, table<dependencyType, dependencyEvaluator>>
+local widget_enabled ---@type widget_enabled
 
-local widget_parentEvent ---@type table<typename, fun(self: widget, silent?: boolean, parent: widget)[]>? Internal event handler registry
-local widget_childEvent ---@type table<typename, fun(self: widget, silent?: boolean, child: widget, removal: boolean?)[]>? Internal event handler registry
-local widget_enabledEvent ---@type table<typename, fun(self: widget, silent?: boolean, user: boolean)[]>? Internal event handler registry
+local widget_dependencies ---@type widget_dependencies
+local widget_dataDependencies ---@type widget_dataDependencies
+local widget_dependencyEvaluators ---@type widget_dependencyEvaluators
 
----Add widget "parent" internal listener
----@param typename typename
----@param handler fun(self: widget, silent?: boolean, parent: widget)
-local function addInternal_widget_parentEvent(typename, handler)
+local widget_parentEvent ---@type widget_parentEvent
+local widget_childEvent ---@type widget_childEvent
+local widget_enabledEvent ---@type widget_enabledEvent
+
+local function addInternal_widget_parentEvent(typename, handler) ---@type addInternal_widget_parentEvent
 	if not widget_parentEvent then widget_parentEvent = {} end
 
 	addInternal(typename, widget_parentEvent, handler)
 end
 
----Add widget "child" internal listener
----@param typename typename
----@param handler fun(self: widget, silent?: boolean, child: widget, removal: boolean?)
-local function addInternal_widget_childEvent(typename, handler)
+local function addInternal_widget_childEvent(typename, handler) ---@type addInternal_widget_childEvent
 	if not widget_childEvent then widget_childEvent = {} end
 
 	addInternal(typename, widget_childEvent, handler)
 end
 
----Add widget "enabled" internal listener
----@param typename typename
----@param handler fun(self: widget, silent?: boolean, user: boolean)
-local function addInternal_widget_enabledEvent(typename, handler)
+local function addInternal_widget_enabledEvent(typename, handler) ---@type addInternal_widget_enabledEvent
 	if not widget_enabledEvent then widget_enabledEvent = {} end
 
 	addInternal(typename, widget_enabledEvent, handler)
@@ -635,8 +588,6 @@ local dataObjectValueGetterKeys = {
 	Slider = "GetValue",
 }
 
----Build the Widget prototype
----@param widget widget
 function protoBuilders.Widget(widget)
 
 	--[ Hierarchy ]
@@ -884,10 +835,7 @@ function protoBuilders.Widget(widget)
 	end
 end
 
----Initialize the Widget layer of an instance
----@param self widget
----@param t widget_parameters
-local function initializeWidget(self, t)
+local function initialize_widget(self, t) ---@type initialize_widget
 	addListeners(self, t.listeners, { "enabled", })
 
 	widget_children[self] = {}
@@ -898,15 +846,14 @@ local function initializeWidget(self, t)
 	self:SetEnabled(t.disabled ~= true)
 end
 
-progenitors.Widget = "Construct" ---@type typename_construct
 function wt.CreateWidget(t)
 	local typename = "Widget" ---@type typename_widget
 	local widget = setmetatable({}, getBase(typename)) ---@cast widget widget
 
 	if type(t) ~= "table" then t = {}  end
 
-	initializeConstruct(widget, t)
-	initializeWidget(widget, t)
+	initialize_construct(widget, t)
+	initialize_widget(widget, t)
 
 	log(function() return typename .. " instance initialized: " .. w.ToString(widget), wt.title .. ".CreateWidget" end)
 
@@ -916,65 +863,50 @@ end
 
 --[[ LIST ]]
 
-local list_type ---@type table<list, typename>
-local list_limited ---@type table<list, true?>
-local list_parameters ---@type table<list, table<integer, table>>
-local list_items ---@type table<list, widget[]>
-local list_indexes ---@type table<widget, integer>
+progenitors.List = "Widget" ---@type typename_widget
 
-local list_redefined ---@type table<typename, fun(self: list, silent?: boolean, typename: typename)[]>? Internal event handler registry
-local list_recounted ---@type table<typename, fun(self: list, silent?: boolean, count: integer, limited: boolean)[]>? Internal event handler registry
-local list_added ---@type table<typename, fun(self: list, silent?: boolean, item: widget, index: integer, new: boolean)[]>? Internal event handler registry
-local list_removed ---@type table<typename, fun(self: list, silent?: boolean, item: widget)[]>? Internal event handler registry
-local list_updated ---@type table<typename, fun(self: list, silent?: boolean)[]>? Internal event handler registry
+local list_type ---@type list_type
+local list_limited ---@type list_limited
+local list_parameters ---@type list_parameters
+local list_items ---@type list_items
+local list_indexes ---@type list_indexes
 
----Add list "redefined" internal listener
----@param typename typename
----@param handler fun(self: list, silent?: boolean, typename: typename)
-local function addInternal_list_redefined(typename, handler)
+local list_redefined ---@type list_redefined
+local list_recounted ---@type list_recounted
+local list_added ---@type list_added
+local list_removed ---@type list_removed
+local list_updated ---@type list_updated
+
+local function addInternal_list_redefined(typename, handler) ---@type addInternal_list_redefined
 	if not list_redefined then list_redefined = {} end
 
 	addInternal(typename, list_redefined, handler)
 end
 
----Add list "recounted" internal listener
----@param typename typename
----@param handler fun(self: list, silent?: boolean, count: integer)
-local function addInternal_list_recounted(typename, handler)
+local function addInternal_list_recounted(typename, handler) ---@type addInternal_list_recounted
 	if not list_recounted then list_recounted = {} end
 
 	addInternal(typename, list_recounted, handler)
 end
 
----Add list "added" internal listener
----@param typename typename
----@param handler fun(self: list, silent?: boolean, item: widget, index: integer, new: boolean)
-local function addInternal_list_added(typename, handler)
+local function addInternal_list_added(typename, handler) ---@type addInternal_list_added
 	if not list_added then list_added = {} end
 
 	addInternal(typename, list_added, handler)
 end
 
----Add list "removed" internal listener
----@param typename typename
----@param handler fun(self: list, silent?: boolean, item: widget)
-local function addInternal_list_removed(typename, handler)
+local function addInternal_list_removed(typename, handler) ---@type addInternal_list_removed
 	if not list_removed then list_removed = {} end
 
 	addInternal(typename, list_removed, handler)
 end
 
----Add list "updated" internal listener
----@param typename typename
----@param handler fun(self: list, silent?: boolean)
-local function addInternal_list_updated(typename, handler)
+local function addInternal_list_updated(typename, handler) ---@type addInternal_list_updated
 	if not list_updated then list_updated = {} end
 
 	addInternal(typename, list_updated, handler)
 end
 
----Build the List prototype
----@param list list
 function protoBuilders.List(list)
 	list_type = {}
 	list_parameters = {}
@@ -1094,10 +1026,7 @@ function protoBuilders.List(list)
 	end)
 end
 
----Initialize the List layer of an instance
----@param self list
----@param t list_parameters
-local function initializeList(self, t)
+local function initialize_list(self, t) ---@type initialize_list
 	addListeners(self, t.listeners, { "redefined", "recounted", "added", "removed", "updated" })
 
 	list_items[self] = {}
@@ -1105,16 +1034,15 @@ local function initializeList(self, t)
 	self:Redefine(t.typename, t.count, t.parameters)
 end
 
-progenitors.List = "Widget" ---@type typename_widget
 function wt.CreateList(t)
 	local typename = "List" ---@type typename_list
 	local list = setmetatable({}, getBase(typename)) ---@cast list list
 
 	if type(t) ~= "table" then t = {}  end
 
-	initializeConstruct(list, t)
-	initializeWidget(list, t)
-	initializeList(list, t)
+	initialize_construct(list, t)
+	initialize_widget(list, t)
+	initialize_list(list, t)
 
 	log(function() return typename .. " instance initialized: " .. w.ToString(list), wt.title .. ".CreateList" end)
 
@@ -1124,8 +1052,9 @@ end
 
 --[[ CONTAINER ]]
 
----Build the Container prototype
----@param container container
+progenitors.Container = "Widget" ---@type typename_widget
+progenitors.CustomContainer = "Widget" ---@type typename_widget
+
 function protoBuilders.Container(container)
 	--ADD container prototype initialization
 end
@@ -1133,7 +1062,7 @@ end
 ---Set the parameters of a GUI container frame
 ---@param container container|customContainer
 ---@param frame Frame
----@param t container_parameters|customContainer_parameters
+---@param t parameters_container|parameters_customContainer
 local function setUpContainer(container, frame, t)
 
 	--| Position & dimensions
@@ -1174,7 +1103,6 @@ local function setUpContainer(container, frame, t)
 	end
 end
 
-progenitors.Container = "Widget" ---@type typename_widget
 function wt.CreateContainer(t, ancestor, lite)
 	local typename = "Container" ---@type typename_container
 	local container = wt.IsType(ancestor, progenitors[typename]) and ancestor or wt.CreateWidget(t)
@@ -1203,7 +1131,6 @@ function wt.CreateContainer(t, ancestor, lite)
 	return container, typename
 end
 
-progenitors.CustomContainer = "Widget" ---@type typename_widget
 function wt.CreateCustomContainer(t, ancestor, lite)
 	local typename = "CustomContainer" ---@type typename_customContainer
 	local container = wt.IsType(ancestor, progenitors[progenitors[typename]]) and ancestor or wt.CreateWidget(t)
@@ -1235,6 +1162,7 @@ end
 --[ Panel ]
 
 progenitors.Panel = "CustomContainer" ---@type typename_customContainer
+
 function wt.CreatePanel(t, ancestor, lite)
 	local typename = "Panel" ---@type typename_panel
 	local panel = wt.IsType(ancestor, progenitors[typename]) and ancestor or wt.CreateCustomContainer(t)
@@ -1284,21 +1212,18 @@ end
 
 --[[ ACTION ]]
 
+progenitors.Action = "Widget" ---@type typename_widget
+
 local action_call ---@type table<action, fun(self: action, user?: boolean)>
 
 local action_triggered ---@type table<typename, fun(self: action, silent?: boolean, user: boolean)[]>?
 
----Add action "triggered" internal listener
----@param typename typename
----@param handler fun(self: action, silent?: boolean, user: boolean)
-local function addInternal_action_triggered(typename, handler)
+local function addInternal_action_triggered(typename, handler) ---@type addInternal_action_triggered
 	if not action_triggered then action_triggered = {} end
 
 	addInternal(typename, action_triggered, handler)
 end
 
----Build the Action prototype
----@param action action
 function protoBuilders.Action(action)
 	action_call = {}
 
@@ -1315,25 +1240,21 @@ function protoBuilders.Action(action)
 	function action:SetAction(call) if type(call) == "function" then action_call[self] = call end end
 end
 
----Initialize the Action layer of an instance
----@param self action
----@param t action_parameters
-local function initializeAction(self, t)
+local function initialize_action(self, t) ---@type initialize_action
 	addListeners(self, t.listeners, { "triggered", })
 
 	self:SetAction(t.action)
 end
 
-progenitors.Action = "Widget" ---@type typename_widget
 function wt.CreateAction(t)
 	local typename = "Action" ---@type typename_action
 	local action = setmetatable({}, getBase(typename)) ---@cast action action
 
 	if type(t) ~= "table" then t = {}  end
 
-	initializeConstruct(action, t)
-	initializeWidget(action, t)
-	initializeAction(action, t)
+	initialize_construct(action, t)
+	initialize_widget(action, t)
+	initialize_action(action, t)
 
 	log(function() return typename .. " instance initialized: " .. w.ToString(action), wt.title .. ".CreateAction" end)
 
@@ -1342,10 +1263,13 @@ end
 
 --[ Button ]
 
+progenitors.Button = "Action" ---@type typename_action
+progenitors.CustomButton = "Action" ---@type typename_action
+
 ---Set the parameters of a GUI button widget frame
 ---@param button actionButton|customButton
 ---@param template Button
----@param t actionButton_parameters|customButton_parameters
+---@param t parameters_actionButton|parameters_customButton
 ---@param name string
 ---@param useHighlight boolean?
 local function setUpButton(button, template, t, name, useHighlight)
@@ -1469,7 +1393,6 @@ local function setUpButton(button, template, t, name, useHighlight)
 	end end)
 end
 
-progenitors.Button = "Action" ---@type typename_action
 function wt.CreateButton(t, ancestor, lite)
 	local typename = "Button" ---@type typename_button
 	local button = wt.IsType(ancestor, progenitors[typename]) and ancestor or wt.CreateAction(t)
@@ -1504,7 +1427,6 @@ function wt.CreateButton(t, ancestor, lite)
 	return button
 end
 
-progenitors.CustomButton = "Action" ---@type typename_action
 function wt.CreateCustomButton(t, ancestor, lite)
 	local typename = "Button" ---@type typename_button
 	local button = wt.IsType(ancestor, progenitors[typename]) and ancestor or wt.CreateAction(t)
@@ -1545,49 +1467,40 @@ end
 
 --[[ DATAMANAGER ]]
 
-local data_value ---@type table<datamanager, any>
-local data_default ---@type table<datamanager, any>
-local data_snapshot ---@type table<datamanager, any>
+progenitors.Datamanager = "Widget" ---@type typename_widget
 
-local data_reader ---@type table<datamanager, fun(): data: any>
-local data_writer ---@type table<datamanager, fun(data: any)>
-local data_instantSave ---@type table<datamanager, boolean?>
+local data_value ---@type data_value
+local data_default ---@type data_default
+local data_snapshot ---@type data_snapshot
 
-local datamanagement ---@type table<datamanager, settingsData>
+local data_reader ---@type data_reader
+local data_writer ---@type data_writer
+local data_instantSave ---@type data_instantSave
 
-local datamanager_changed ---@type table<typename, fun(self: datamanager, silent?: boolean, value: any, user: boolean)[]>? Internal event handler registry
-local datamanager_loaded ---@type table<typename, fun(self: datamanager, silent?: boolean, success: boolean)[]>? Internal event handler registry
-local datamanager_saved ---@type table<typename, fun(self: datamanager, silent?: boolean, success: boolean)[]>? Internal event handler registry
+local datamanagement ---@type datamanager
 
----Add datamanager "changed" internal listener
----@param typename typename
----@param handler fun(self: datamanager, silent?: boolean, value: any, user: boolean)
-local function addInternal_datamanager_changed(typename, handler)
+local datamanager_changed ---@type datamanager_changed
+local datamanager_loaded ---@type datamanager_loaded
+local datamanager_saved ---@type datamanager_saved
+
+local function addInternal_datamanager_changed(typename, handler) ---@type addInternal_datamanager_changed
 	if not datamanager_changed then datamanager_changed = {} end
 
 	addInternal(typename, datamanager_changed, handler)
 end
 
----Add datamanager "loaded" internal listener
----@param typename typename
----@param handler fun(self: datamanager, silent?: boolean, success: boolean)
-local function addInternal_datamanager_loaded(typename, handler)
+local function addInternal_datamanager_loaded(typename, handler) ---@type addInternal_datamanager_loaded
 	if not datamanager_loaded then datamanager_loaded = {} end
 
 	addInternal(typename, datamanager_loaded, handler)
 end
 
----Add datamanager "saved" internal listener
----@param typename typename
----@param handler fun(self: datamanager, silent?: boolean, success: boolean)
-local function addInternal_datamanager_saved(typename, handler)
+local function addInternal_datamanager_saved(typename, handler) ---@type addInternal_datamanager_saved
 	if not datamanager_saved then datamanager_saved = {} end
 
 	addInternal(typename, datamanager_saved, handler)
 end
 
----Build the Datamanager prototype
----@param datamanager datamanager
 function protoBuilders.Datamanager(datamanager)
 
 	--[ Value ]
@@ -1678,10 +1591,7 @@ function protoBuilders.Datamanager(datamanager)
 	--ADD datamanagement
 end
 
----Initialize the Datamanager layer of an instance
----@param self datamanager
----@param t datamanager_parameters
-local function initializeDatamanager(self, t)
+local function initialize_datamanager(self, t) ---@type initialize_datamanager
 	addListeners(self, t.listeners, { "loaded", "saved", "changed", })
 
 	self:Load(t.reader)
@@ -1700,16 +1610,15 @@ local function initializeDatamanager(self, t)
 	if datamanagement[self] then wt.AddSettingsDataManagementEntry(self, datamanagement[self]) end --TODO update
 end
 
-progenitors.Datamanager = "Widget" ---@type typename_widget
 function wt.CreateDatamanager(t)
 	local typename = "Datamanager" ---@type typename_datamanager
 	local datamanager = setmetatable({}, getBase(typename)) ---@cast datamanager datamanager
 
 	if type(t) ~= "table" then t = {}  end
 
-	initializeConstruct(datamanager, t)
-	initializeWidget(datamanager, t)
-	initializeDatamanager(datamanager, t)
+	initialize_construct(datamanager, t)
+	initialize_widget(datamanager, t)
+	initialize_datamanager(datamanager, t)
 
 	log(function() return typename .. " instance initialized: " .. w.ToString(datamanager), wt.title .. ".CreateDatamanager" end)
 
@@ -1719,8 +1628,8 @@ end
 
 --[[ BINARY ]]
 
----Build the Binary prototype
----@param binary binary
+progenitors.Binary = "Datamanager" ---@type typename_datamanager
+
 function protoBuilders.Binary(binary)
 
 	--[ Value ]
@@ -1735,16 +1644,15 @@ function protoBuilders.Binary(binary)
 	function binary:Flip(handleChanges, user, silent) binary:SetValue(not binary:GetValue(), handleChanges, user, silent) end
 end
 
-progenitors.Binary = "Datamanager" ---@type typename_datamanager
 function wt.CreateBinary(t)
 	local typename = "Binary" ---@type typename_binary
 	local binary = setmetatable({}, getBase(typename)) ---@cast binary binary
 
 	if type(t) ~= "table" then t = {}  end
 
-	initializeConstruct(binary, t)
-	initializeWidget(binary, t)
-	initializeDatamanager(binary, t)
+	initialize_construct(binary, t)
+	initialize_widget(binary, t)
+	initialize_datamanager(binary, t)
 
 	log(function() return typename .. " instance initialized: " .. w.ToString(binary), wt.title .. ".CreateBinary" end)
 
@@ -1754,6 +1662,9 @@ end
 --[ Toggle Button ]
 
 progenitors.Checkbox = "Binary" ---@type typename_binary
+progenitors.ClassicCheckbox = "Binary" ---@type typename_binary
+progenitors.Radiobutton = "Binary" ---@type typename_binary
+
 function wt.CreateCheckbox(t, ancestor, lite)
 	local typename = "Checkbox" ---@type typename_checkbox
 	local checkbox = wt.IsType(ancestor, progenitors[typename]) and ancestor or wt.CreateBinary(t)
@@ -1945,7 +1856,7 @@ end
 ---@param label FontString
 ---@param fontNormal FontObject
 ---@param fontOffsetX number
----@param t checkbox_parameters
+---@param t parameters_checkbox
 local function setUpClassicToggle(toggle, template, frame, height, typeTag, label, fontNormal, fontOffsetX, t)
 
 	--| Position & dimensions
@@ -2059,7 +1970,6 @@ local function setUpClassicToggle(toggle, template, frame, height, typeTag, labe
 	end, 1)
 end
 
-progenitors.ClassicCheckbox = "Binary" ---@type typename_binary
 function wt.CreateClassicCheckbox(t, ancestor, lite)
 	local typename = "ClassicCheckbox" ---@type typename_classicCheckbox
 	local checkbox = wt.IsType(ancestor, progenitors[typename]) and ancestor or wt.CreateBinary(t)
@@ -2122,7 +2032,6 @@ function wt.CreateClassicCheckbox(t, ancestor, lite)
 	return checkbox
 end
 
-progenitors.Radiobutton = "Binary" ---@type typename_binary
 function wt.CreateRadiobutton(t, ancestor, lite)
 	local typename = "Radiobutton" ---@type typename_radiobutton
 	local radiobutton = wt.IsType(ancestor, progenitors[typename]) and ancestor or wt.CreateBinary(t)
@@ -2194,11 +2103,11 @@ end
 
 --[[ SELECTION ]]
 
-local selection_clearable ---@type table<selectionmanager, boolean>
+progenitors.Selectionmanager = "Datamanager" ---@type typename_datamanager
+progenitors.SpecialSelector = "Selectionmanager" ---@type typename_selectionmanager
 
----Build the Selectionmanager prototype
----@param selectionmanager selectionmanager
----@param typename typename_selectionmanager
+local selection_clearable ---@type selection_clearable
+
 function protoBuilders.Selectionmanager(selectionmanager, typename)
 	local typenameMixin = "List" ---@type typename_list
 	mergeBase(typename, typenameMixin)
@@ -2249,36 +2158,33 @@ end
 
 ---Initialize the Selectionmanager layer of an instance
 ---@param self selectionmanager
----@param t selectionmanager_parameters_base
-local function initializeSelectionmanager(self, t)
+---@param t parameters_selectionmanager_base
+local function initialize_selectionmanager(self, t)
 	local typenameItem = "SelectionBinary" ---@type typename_selectionBinary
 
 	addListeners(self, t.listeners, { "updated" })
 
-	initializeList(self, t)
+	initialize_list(self, t)
 
 	selection_clearable[self] = t.clearable
 end
 
-progenitors.Selectionmanager = "Datamanager" ---@type typename_datamanager
 function wt.CreateSelectionmanager(t)
 	local typename = "Selectionmanager" ---@type typename_selectionmanager
 	local selectionmanager = setmetatable({}, getBase(typename)) ---@cast selectionmanager selectionmanager
 
 	if type(t) ~= "table" then t = {}  end
 
-	initializeConstruct(selectionmanager, t)
-	initializeWidget(selectionmanager, t)
-	initializeSelectionmanager(selectionmanager, t)
-	initializeDatamanager(selectionmanager, t)
+	initialize_construct(selectionmanager, t)
+	initialize_widget(selectionmanager, t)
+	initialize_selectionmanager(selectionmanager, t)
+	initialize_datamanager(selectionmanager, t)
 
 	log(function() return typename .. " instance initialized: " .. w.ToString(selectionmanager), wt.title .. ".CreateSelector" end)
 
 	return selectionmanager
 end
 
-
-progenitors.SpecialSelector = "Selectionmanager" ---@type typename_selectionmanager
 function wt.CreateSpecialSelector(itemset, t, ancestor)
 	local typename = "SpecialSelector" ---@type typename_specialSelector
 	local specialSelector = setmetatable({}, getBase(typename)) ---@cast specialSelector specialSelector
@@ -2395,9 +2301,6 @@ end
 
 --| Anchor
 
----Build the AnchorSelectionmanager prototype
----@param selectionmanager anchorSelectionmanager
----@param typename typename_anchorSelectionmanager
 function protoBuilders.AnchorSelectionmanager(selectionmanager, typename)
 
 	--[ Items ]
@@ -2439,9 +2342,6 @@ end
 
 --| Horizontality
 
----Build the HorizontalitySelectionmanager prototype
----@param selectionmanager horizontalitySelectionmanager
----@param typename typename_horizontalitySelectionmanager
 function protoBuilders.HorizontalitySelectionmanager(selectionmanager, typename)
 
 	--[ Items ]
@@ -2475,9 +2375,6 @@ end
 
 --| Verticality
 
----Build the VerticalitySelectionmanager prototype
----@param selectionmanager verticalitySelectionmanager
----@param typename typename_verticalitySelectionmanager
 function protoBuilders.VerticalitySelectionmanager(selectionmanager, typename)
 
 	--[ Items ]
@@ -2507,9 +2404,6 @@ end
 
 --| Strata
 
----Build the StrataSelectionmanager prototype
----@param selectionmanager strataSelectionmanager
----@param typename typename_strataSelectionmanager
 function protoBuilders.StrataSelectionmanager(selectionmanager, typename)
 
 	--[ Items ]
@@ -2549,9 +2443,6 @@ end
 
 --| Font
 
----Build the FontSelectionmanager prototype
----@param selectionmanager fontSelectionmanager
----@param typename typename_fontSelectionmanager
 function protoBuilders.FontSelectionmanager(selectionmanager, typename)
 
 	--[ Items ]
@@ -2606,7 +2497,7 @@ end
 
 ---Set the parameters of a GUI selector widget frame
 ---@param selector selector|specialRadiogroup|multiselector
----@param t selector_parameters|multiselector_parameters
+---@param t parameters_selector|parameters_multiselector
 ---@param name string
 ---@param title string
 local function setUpSelector(selector, t, name, title)
@@ -3388,7 +3279,7 @@ function wt.CreateAnchorRadiogroup(itemset, t, ancestor, lite)
 		columns = itemset == "strata" and 8 or 3,
 		showDefault = false,
 		utilityMenu = false,
-	}) ---@cast t selector_parameters
+	}) ---@cast t parameters_selector
 
 	---@type specialRadiogroup|selector
 	local specialRadiogroup = wt.CreateSelector(t, ancestor) ---@cast specialRadiogroup -selector
@@ -3464,7 +3355,7 @@ function wt.CreateSpecialRadiogroup(itemset, t, ancestor, lite)
 		columns = itemset == "strata" and 8 or 3,
 		showDefault = false,
 		utilityMenu = false,
-	}) ---@cast t selector_parameters
+	}) ---@cast t parameters_selector
 
 	---@type specialRadiogroup|selector
 	local specialRadiogroup = wt.CreateSelector(t, ancestor) ---@cast specialRadiogroup -selector
@@ -3527,9 +3418,8 @@ end
 
 --[[ MULTISELECTION ]]
 
----Build the Multiselectionmanager prototype
----@param multiselectionmanager multiselectionmanager
----@param typename typename_multiselectionmanager
+progenitors.Multiselectionmanager = "Datamanager" ---@type typename_datamanager
+
 function protoBuilders.Multiselectionmanager(multiselectionmanager, typename)
 	local typenameMixin = "List" ---@type typename_list
 	mergeBase(typename, typenameMixin)
@@ -3578,7 +3468,6 @@ function protoBuilders.Multiselectionmanager(multiselectionmanager, typename)
 	--ADD multiselector init
 end
 
-progenitors.Multiselectionmanager = "Datamanager" ---@type typename_datamanager
 function wt.CreateMultiselectionmanager(t)
 	local typename = "Multiselectionmanager" ---@type typename_multiselectionmanager
 	local multiselector = setmetatable({}, getBase(typename)) ---@cast multiselector multiselectionmanager
@@ -3953,10 +3842,10 @@ end
 
 --[[ TEXT ]]
 
-local textual_color ---@type table<textual, color>
+progenitors.Textual = "Datamanager" ---@type typename_datamanager
 
----Build the Textual prototype
----@param textual textual
+local textual_color ---@type textual_color
+
 function protoBuilders.Textual(textual)
 
 	--[ Value ]
@@ -3972,24 +3861,20 @@ function protoBuilders.Textual(textual)
 	end
 end
 
----Initialize the Textual layer of an instance
----@param self textual
----@param t textual_parameters
-local function initializeTextual(self, t)
+local function initialize_textual(self, t) ---@type initialize_textual
 	if wt.IsColor(t.color) then textual_color[self] = t.color end
 end
 
-progenitors.Textual = "Datamanager" ---@type typename_datamanager
 function wt.CreateTextual(t)
 	local typename = "Textual" ---@type typename_textual
 	local textual = setmetatable({}, getBase(typename)) ---@cast textual textual
 
 	if type(t) ~= "table" then t = {}  end
 
-	initializeConstruct(textual, t)
-	initializeWidget(textual, t)
-	initializeTextual(textual, t)
-	initializeDatamanager(textual, t)
+	initialize_construct(textual, t)
+	initialize_widget(textual, t)
+	initialize_textual(textual, t)
+	initialize_datamanager(textual, t)
 
 	log(function() return typename .. " instance initialized: " .. w.ToString(textual), wt.title .. ".CreateTextual" end)
 
@@ -3998,9 +3883,13 @@ end
 
 --[ Editbox ]
 
+progenitors.Editbox = "Textual" ---@type typename_textual
+progenitors.CustomEditbox = "Textual" ---@type typename_textual
+progenitors.MultilineEditbox = "Textual" ---@type typename_textual
+
 ---Set the parameters of a GUI textual widget frame
 ---@param editbox textualEditbox|customEditbox|multilineEditbox
----@param t editbox_parameters
+---@param t parameters_editbox
 local function setUpEditbox(editbox, t)
 
 	--[ Frame ]
@@ -4111,7 +4000,7 @@ end
 ---Set the parameters of a single-line GUI textual widget frame
 ---@param editbox textualEditbox|customEditbox
 ---@param title string
----@param t editbox_parameters
+---@param t parameters_editbox
 local function setUpSinglelineEditbox(editbox, title, t)
 	editbox.template:SetMultiLine(false)
 
@@ -4165,7 +4054,6 @@ local function setUpSinglelineEditbox(editbox, title, t)
 	}) end
 end
 
-progenitors.Editbox = "Textual" ---@type typename_textual
 function wt.CreateEditbox(t, ancestor, lite)
 	local typename = "Editbox" ---@type typename_editbox
 	local editbox = wt.IsType(ancestor, progenitors[typename]) and ancestor or wt.CreateTextual(t)
@@ -4207,7 +4095,6 @@ function wt.CreateEditbox(t, ancestor, lite)
 	return editbox
 end
 
-progenitors.CustomEditbox = "Textual" ---@type typename_textual
 function wt.CreateCustomEditbox(t, ancestor, lite)
 	local typename = "CustomEditbox" ---@type typename_customEditbox
 	local editbox = wt.IsType(ancestor, progenitors[typename]) and ancestor or wt.CreateTextual(t)
@@ -4258,7 +4145,6 @@ function wt.CreateCustomEditbox(t, ancestor, lite)
 	return editbox
 end
 
-progenitors.MultilineEditbox = "Textual" ---@type typename_textual
 function wt.CreateMultilineEditbox(t, ancestor, lite)
 	local typename = "MultilineEditbox" ---@type typename_multilineEditbox
 	local editbox = wt.IsType(ancestor, progenitors[typename]) and ancestor or wt.CreateTextual(t)
@@ -4635,35 +4521,29 @@ end
 
 --[[ NUMERIC ]]
 
-local numeric_limitMin ---@type table<numeric, number>
-local numeric_limitMax ---@type table<numeric, number>
-local numeric_step ---@type table<numeric, number>
-local numeric_altStep ---@type table<numeric, number>
-local numeric_hardStep ---@type table<numeric, boolean>
+progenitors.Numeric = "Datamanager" ---@type typename_datamanager
 
-local numeric_minEvent ---@type table<typename, fun(self: numeric, silent?: boolean, limitMin: number)[]>? Internal event handler registry
-local numeric_maxEvent ---@type table<typename, fun(self: numeric, silent?: boolean, limitMax: number)[]>? Internal event handler registry
+local numeric_limitMin ---@type numeric_limitMin
+local numeric_limitMax ---@type numeric_limitMax
+local numeric_step ---@type numeric_step
+local numeric_altStep ---@type numeric_altStep
+local numeric_hardStep ---@type numeric_hardStep
 
----Add numeric "min" internal listener
----@param typename typename
----@param handler fun(self: numeric, silent?: boolean, limitMin: number)
-local function addInternal_numeric_minEvent(typename, handler)
+local numeric_minEvent ---@type numeric_minEvent
+local numeric_maxEvent ---@type numeric_maxEvent
+
+local function addInternal_numeric_minEvent(typename, handler) ---@type addInternal_numeric_minEvent
 	if not numeric_minEvent then numeric_minEvent = {} end
 
 	addInternal(typename, numeric_minEvent, handler)
 end
 
----Add numeric "max" internal listener
----@param typename typename
----@param handler fun(self: numeric, silent?: boolean, limitMax: number)
-local function addInternal_numeric_maxEvent(typename, handler)
+local function addInternal_numeric_maxEvent(typename, handler) ---@type addInternal_numeric_maxEvent
 	if not numeric_maxEvent then numeric_maxEvent = {} end
 
 	addInternal(typename, numeric_maxEvent, handler)
 end
 
----Build the Numeric prototype
----@param numeric numeric
 function protoBuilders.Numeric(numeric)
 
 	--[ Value ]
@@ -4716,10 +4596,7 @@ function protoBuilders.Numeric(numeric)
 	function numeric:GetAltStep() return numeric_altStep[self] end
 end
 
----Initialize the Numeric layer of an instance
----@param self numeric
----@param t numeric_parameters
-local function initializeNumeric(self, t)
+local function initialize_numeric(self, t) ---@type initialize_numeric
 	addListeners(self, t.listeners, { "min", "max", })
 
 	numeric_limitMin[self] = type(t.min) == "number" and t.min or 0
@@ -4731,17 +4608,16 @@ local function initializeNumeric(self, t)
 	if not t.default then t.default = numeric_limitMin[self] end
 end
 
-progenitors.Numeric = "Datamanager" ---@type typename_datamanager
 function wt.CreateNumeric(t)
 	local typename = "Numeric" ---@type typename_numeric
 	local numeric = setmetatable({}, getBase(typename)) ---@cast numeric numeric
 
 	if type(t) ~= "table" then t = {}  end
 
-	initializeConstruct(numeric, t)
-	initializeWidget(numeric, t)
-	initializeNumeric(numeric, t)
-	initializeDatamanager(numeric, t)
+	initialize_construct(numeric, t)
+	initialize_widget(numeric, t)
+	initialize_numeric(numeric, t)
+	initialize_datamanager(numeric, t)
 
 	log(function() return typename .. " instance initialized: " .. w.ToString(numeric), wt.title .. ".CreateNumeric" end)
 
@@ -4751,6 +4627,8 @@ end
 --[ Slider ]
 
 progenitors.Slider = "Numeric" ---@type typename_numeric
+progenitors.ClassicSlider = "Numeric" ---@type typename_numeric
+
 function wt.CreateSlider(t, ancestor, lite)
 	local typename = "Slider" ---@type typename_slider
 	local slider = wt.IsType(ancestor, progenitors[typename]) and ancestor or wt.CreateNumeric(t)
@@ -5059,7 +4937,6 @@ function wt.CreateSlider(t, ancestor, lite)
 	return slider
 end
 
-progenitors.ClassicSlider = "Numeric" ---@type typename_numeric
 function wt.CreateClassicSlider(t, ancestor, lite)
 	local typename = "ClassicSlider" ---@type typename_classicSlider
 	local slider = wt.IsType(ancestor, progenitors[typename]) and ancestor or wt.CreateNumeric(t)
@@ -5476,11 +5353,11 @@ end
 
 --[[ COLOR ]]
 
-local colormanager_active ---@type table<colormanager, boolean>
-local colormanager_onCancel ---@type table<colormanager, function>
+progenitors.Colormanager = "Datamanager" ---@type typename_datamanager
 
----Build the Colormanager prototype
----@param colormanager colormanager
+local colormanager_active ---@type colormanager_active
+local colormanager_onCancel ---@type colormanager_onCancel
+
 function protoBuilders.Colormanager(colormanager)
 
 	--[ Value ]
@@ -5539,27 +5416,23 @@ function protoBuilders.Colormanager(colormanager)
 	colormanager:AddListener_enabled(function(self) if colormanager_active[self] then colorUpdate() end end, 1)
 end
 
----Initialize the Colormanager layer of an instance
----@param self colormanager
----@param t colormanager_parameters
-local function initializeColormanager(self, t)
+local function initialize_colormanager(self, t) ---@type initialize_colormanager
 	colormanager_active[self] = false
 	if type(t.onCancel) == "function" then colormanager_onCancel[self] = t.onCancel end
 
 	ColorPickerFrame:HookScript("OnHide", function() colormanager_active[self] = false end)
 end
 
-progenitors.Colormanager = "Datamanager" ---@type typename_datamanager
 function wt.CreateColormanager(t)
 	local typename = "Colormanager" ---@type typename_colormanager
 	local colormanager = setmetatable({}, getBase(typename)) ---@cast colormanager colormanager
 
 	if type(t) ~= "table" then t = {}  end
 
-	initializeConstruct(colormanager, t)
-	initializeWidget(colormanager, t)
-	initializeColormanager(colormanager, t)
-	initializeDatamanager(colormanager, t)
+	initialize_construct(colormanager, t)
+	initialize_widget(colormanager, t)
+	initialize_colormanager(colormanager, t)
+	initialize_datamanager(colormanager, t)
 
 	log(function() return typename .. " instance initialized: " .. w.ToString(colormanager), wt.title .. ".CreateColormanager" end)
 
@@ -5569,6 +5442,7 @@ end
 --[ Colorpicker ]
 
 progenitors.Colorpicker = "Colormanager" ---@type typename_colormanager
+
 function wt.CreateColorpicker(t, ancestor, lite)
 	local typename = "Colorpicker" ---@type typename_colorpicker
 	local colorpicker = wt.IsType(ancestor, progenitors[typename]) and ancestor or wt.CreateColormanager(t)
@@ -6435,11 +6309,11 @@ end
 
 --[[ FONT ]]
 
+progenitors.Fontmanager = "Datamanager" ---@type typename_datamanager
+
 local fonts ---@type fontFileData[]|nil
 local fontItems ---@type selectionItemData[]|nil
 
----Build the Fontmanager prototype
----@param fontmanager fontmanager
 function protoBuilders.Fontmanager(fontmanager)
 
 	--[ Value ]
@@ -6452,8 +6326,8 @@ end
 
 ---Initialize the Fontmanager layer of an instance
 ---@param self fontmanager
----@param t fontmanager_parameters
-local function initializeFontmanager(self, t)
+---@param t parameters_fontmanager
+local function initialize_fontmanager(self, t)
 	addListeners(self, t.listeners, { "min", "max", })
 
 
@@ -6463,17 +6337,16 @@ local function initializeFontmanager(self, t)
 	} end
 end
 
-progenitors.Fontmanager = "Datamanager" ---@type typename_datamanager
 function wt.CreateFontmanager(t)
 	local typename = "Fontmanager" ---@type typename_fontmanager
 	local fontmanager = setmetatable({}, getBase(typename)) ---@cast fontmanager fontmanager
 
 	if type(t) ~= "table" then t = {}  end
 
-	initializeConstruct(fontmanager, t)
-	initializeWidget(fontmanager, t)
-	initializeFontmanager(fontmanager, t)
-	initializeDatamanager(fontmanager, t)
+	initialize_construct(fontmanager, t)
+	initialize_widget(fontmanager, t)
+	initialize_fontmanager(fontmanager, t)
+	initialize_datamanager(fontmanager, t)
 
 	log(function() return typename .. " instance initialized: " .. w.ToString(fontmanager), wt.title .. ".CreateFontmanager" end)
 
@@ -6724,6 +6597,8 @@ end
 
 --[[ SETTINGS ]]
 
+progenitors.Settingsmanager = "Widget" ---@type typename_widget
+
 local datamanagementEntry ---
 local settingsmanager_autoLoad ---@type table<settingsmanager, true>
 local settingsmanager_autoSave ---@type table<settingsmanager, true>
@@ -6779,8 +6654,6 @@ local function addInternal_settingsmanager_reset(typename, handler)
 	addInternal(typename, settingsmanager_reset, handler)
 end
 
----Build the Settingsmanager prototype
----@param settingsmanager settingsmanager
 function protoBuilders.Settingsmanager(settingsmanager)
 
 	--[ Batched Datamanagement ]
@@ -6828,7 +6701,6 @@ function protoBuilders.Settingsmanager(settingsmanager)
 	end
 end
 
-progenitors.Settingsmanager = "Widget" ---@type typename_widget
 function wt.CreateSettingsmanager(t)
 	local typename = "Settingsmanager" ---@type typename_settingsmanager
 	local settingsmanager = setmetatable(wt.CreateWidget(t), getBase(typename)) ---@cast settingsmanager settingsmanager
@@ -7205,6 +7077,8 @@ end
 
 --[[ PROFILES ]]
 
+progenitors.Profilemanager = "Construct" ---@type typename_construct
+
 local profiles_accountData ---@type table<profilemanager, profileStorage>
 local profiles_characterData ---@type table<profilemanager, characterProfileData>
 local profiles_defaultData ---@type table<profilemanager, table>
@@ -7280,8 +7154,6 @@ local function addInternal_profilemanager_loaded(typename, handler)
 	addInternal(typename, profilemanager_loaded, handler)
 end
 
----Build the Profilemanager prototype
----@param profilemanager profilemanager
 function protoBuilders.Profilemanager(profilemanager)
 
 	--[ Profile ]
@@ -7519,11 +7391,11 @@ end
 
 ---Initialize the Profilemanager layer of an instance
 ---@param self profilemanager
----@param t profilemanager_parameters
+---@param t parameters_profilemanager
 ---@param accountData table|profileStorage
 ---@param characterData table|characterProfileData
 ---@param defaultData table
-local function initializeProfilemanager(self, t, accountData, characterData, defaultData)
+local function initialize_profilemanager(self, t, accountData, characterData, defaultData)
 	addListeners(self, t.listeners, { "activated", "created", "renamed", "deleted", "reset", "loaded", })
 
 	self.data = {}
@@ -7550,7 +7422,6 @@ local function initializeProfilemanager(self, t, accountData, characterData, def
 	self:Load(nil, nil, false, true)
 end
 
-progenitors.Profilemanager = "Construct" ---@type typename_construct
 function wt.CreateProfilemanager(accountData, characterData, defaultData, t)
 	if type(accountData) ~= "table" or type(characterData) ~= "table" or type(defaultData) ~= "table" then return nil end
 
@@ -7559,8 +7430,8 @@ function wt.CreateProfilemanager(accountData, characterData, defaultData, t)
 
 	if type(t) ~= "table" then t = {}  end
 
-	initializeConstruct(profilemanager, t)
-	initializeProfilemanager(profilemanager, t, accountData, characterData, defaultData)
+	initialize_construct(profilemanager, t)
+	initialize_profilemanager(profilemanager, t, accountData, characterData, defaultData)
 
 	log(function() return typename .. " instance initialized: " .. w.ToString(profilemanager), wt.title .. ".CreateProfilemanager" end)
 
@@ -8007,6 +7878,8 @@ end
 
 --[[ ADDON ]]
 
+progenitors.Addonmanager = "Construct" ---@type typename_construct
+
 local addonmanager_addon ---@type table<addonmanager, string>
 local addonmanager_date ---@type table<addonmanager, string>
 local addonmanager_changelog ---@type table<addonmanager, string[][]|string>
@@ -8023,8 +7896,6 @@ local function addInternal_addonmanager_changed(typename, handler)
 	addInternal(typename, addonmanager_changed, handler)
 end
 
----Build the Addonmanager prototype
----@param addonmanager addonmanager
 function protoBuilders.Addonmanager(addonmanager)
 
 	--[ Metadata ]
@@ -8128,22 +7999,21 @@ end
 
 ---Initialize the Addonmanager layer of an instance
 ---@param self addonmanager
----@param t addonmanager_parameters
-local function initializeAddonmanager(self, t)
+---@param t parameters_addonmanager
+local function initialize_addonmanager(self, t)
 	addListeners(self, t.listeners, { "changed", })
 
 	self:SetAddon(t.addon, t.changelog)
 end
 
-progenitors.Addonmanager = "Construct" ---@type typename_construct
 function wt.CreateAddonmanager(t)
 	local typename = "Addonmanager" ---@type typename_addonmanager
 	local addonmanager = setmetatable({}, getBase(typename)) ---@cast addonmanager addonmanager
 
 	if type(t) ~= "table" then t = {}  end
 
-	initializeConstruct(addonmanager, t)
-	initializeAddonmanager(addonmanager, t)
+	initialize_construct(addonmanager, t)
+	initialize_addonmanager(addonmanager, t)
 
 	log(function() return typename .. " instance initialized: " .. w.ToString(addonmanager), wt.title .. ".CreateAddonmanager" end)
 
