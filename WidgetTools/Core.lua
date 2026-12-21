@@ -992,7 +992,7 @@ w.SetListener(eventFrame, "PLAYER_LOGIN", function()
 						accept = strings.lite.enable.accept,
 						onAccept = function()
 							liteToggle:SetValue(true)
-							liteToggle:SaveData(nil, silentSave)
+							liteToggle:Save(nil, silentSave)
 
 							chatCommands:Print(strings.chat.lite.response:gsub("#STATE", VIDEO_OPTIONS_ENABLED:lower()))
 						end,
@@ -1002,7 +1002,7 @@ w.SetListener(eventFrame, "PLAYER_LOGIN", function()
 						accept = strings.lite.disable.accept,
 						onAccept = function()
 							liteToggle:SetValue(false)
-							liteToggle:SaveData(nil, silentSave)
+							liteToggle:Save(nil, silentSave)
 
 							chatCommands:Print(strings.chat.lite.response:gsub("#STATE", VIDEO_OPTIONS_DISABLED:lower()))
 						end,

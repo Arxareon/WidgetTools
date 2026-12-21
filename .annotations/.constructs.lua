@@ -1141,11 +1141,14 @@ end
 
 ---@alias datamanagement table<datamanager, settingsData>
 
----@alias datamanager_changed table<typename, fun(self: datamanager, silent?: boolean, value: any, user: boolean)[]>? Internal event handler registry
+---Internal event handler registry
+---@alias datamanager_changed table<typename, fun(self: datamanager, silent?: boolean, value: any, user: boolean)[]>?
 
----@alias datamanager_loaded table<typename, fun(self: datamanager, silent?: boolean, success: boolean)[]>? Internal event handler registry
+---Internal event handler registry
+---@alias datamanager_loaded table<typename, fun(self: datamanager, silent?: boolean, success: boolean)[]>
 
----@alias datamanager_saved table<typename, fun(self: datamanager, silent?: boolean, success: boolean)[]>? Internal event handler registry
+---Internal event handler registry
+---@alias datamanager_saved table<typename, fun(self: datamanager, silent?: boolean, success: boolean)[]>?
 
 ---Add datamanager "changed" internal listener
 ---@alias addInternal_datamanager_changed fun(typename: typename, handler: fun(self: datamanager, silent?: boolean, value: any, user: boolean))
@@ -3484,9 +3487,11 @@ end
 
 ---@alias numeric_hardStep table<numeric, boolean>
 
----@alias numeric_minEvent table<typename, fun(self: numeric, silent?: boolean, limitMin: number)[]>? Internal event handler registry
+---Internal event handler registry
+---@alias numeric_minEvent table<typename, fun(self: numeric, silent?: boolean, limitMin: number)[]>?
 
----@alias numeric_maxEvent table<typename, fun(self: numeric, silent?: boolean, limitMax: number)[]>? Internal event handler registry
+---Internal event handler registry
+---@alias numeric_maxEvent table<typename, fun(self: numeric, silent?: boolean, limitMax: number)[]>?
 
 ---Add numeric "min" internal listener
 ---@alias addInternal_numeric_minEvent fun(typename: typename, handler: fun(self: numeric, silent?: boolean, limitMin: number))
@@ -4382,6 +4387,35 @@ end
 
 ---@alias typename_settingsmanager "Settingsmanager"
 
+---@alias settingsmanager_autoLoad table<settingsmanager, true>
+
+---@alias settingsmanager_autoSave table<settingsmanager, true>
+
+---@alias settingsmanager_loaded table<typename, fun(self: settingsmanager, silent?: boolean, user: boolean)[]>? Internal event handler registry
+
+---@alias settingsmanager_saved table<typename, fun(self: settingsmanager, silent?: boolean, user: boolean)[]>? Internal event handler registry
+
+---@alias settingsmanager_applied table<typename, fun(self: settingsmanager, silent?: boolean, user: boolean)[]>? Internal event handler registry
+
+---@alias settingsmanager_reverted table<typename, fun(self: settingsmanager, silent?: boolean, user: boolean)[]>? Internal event handler registry
+
+---@alias settingsmanager_reset table<typename, fun(self: settingsmanager, silent?: boolean, user: boolean)[]>? Internal event handler registry
+
+---Add settingsmanager "loaded" internal listener
+---@alias addInternal_settingsmanager_loaded fun(typename: typename, handler: fun(self: settingsmanager, silent?: boolean, user: boolean))
+
+---Add settingsmanager "saved" internal listener
+---@alias addInternal_settingsmanager_saved fun(typename: typename, handler: fun(self: settingsmanager, silent?: boolean, user: boolean))
+
+---Add settingsmanager "applied" internal listener
+---@alias addInternal_settingsmanager_applied fun(typename: typename, handler: fun(self: settingsmanager, silent?: boolean, user: boolean))
+
+---Add settingsmanager "reverted" internal listener
+---@alias addInternal_settingsmanager_reverted fun(typename: typename, handler: fun(self: settingsmanager, silent?: boolean, user: boolean))
+
+---Add settingsmanager "reset" internal listener
+---@alias addInternal_settingsmanager_reset fun(typename: typename, handler: fun(self: settingsmanager, silent?: boolean, user: boolean))
+
 ---@class protoSynth_protoBuilders : { [typename_settingsmanager]: fun(settingsmanager: settingsmanager, typename: typename_settingsmanager) }
 
 ---Create a non-GUI settingsmanager widget instance
@@ -4727,7 +4761,66 @@ end
 
 ---@alias typename_profilemanager "Profilemanager"
 
+---@alias profiles_accountData table<profilemanager, profileStorage>
+
+---@alias profiles_characterData table<profilemanager, characterProfileData>
+
+---@alias profiles_defaultData table<profilemanager, table>
+
+---@alias profiles_deletePopup table<profilemanager, string>
+
+---@alias profiles_resetPopup table<profilemanager, string>
+
+---@alias profiles_activeIndex table<profilemanager, integer>
+
+---@alias profiles_category table<profilemanager, string>
+
+---@alias profiles_valueChecker table<profilemanager, function>
+
+---@alias profiles_onRecovery table<profilemanager, function>
+
+---@alias profiles_recoveryMap table<profilemanager, table>
+
+---Internal event handler registry
+---@alias profilemanager_activated table<typename, fun(self: profilemanager, silent?: boolean, success: boolean, user: boolean, index?: integer, title?: string)[]>?
+
+---Internal event handler registry
+---@alias profilemanager_created table<typename, fun(self: profilemanager, silent?: boolean, user: boolean, index: integer, title: string)[]>?
+
+---Internal event handler registry
+---@alias profilemanager_renamed table<typename, fun(self: profilemanager, silent?: boolean, success: boolean, user: boolean, index: any, title?: string)[]>?
+
+---Internal event handler registry
+---@alias profilemanager_deleted table<typename, fun(self: profilemanager, silent?: boolean, success: boolean, user: boolean, index: any, title?: string)[]>?
+
+---Internal event handler registry
+---@alias profilemanager_reset table<typename, fun(self: profilemanager, silent?: boolean, success: boolean, user: boolean, index: any, title?: string)[]>?
+
+---Internal event handler registry
+---@alias profilemanager_loaded table<typename, fun(self: profilemanager, silent?: boolean, user: boolean)[]>?
+
+---Add profilemanager "activated" internal listener
+---@alias addInternal_profilemanager_activated fun(typename: typename, handler: fun(self: profilemanager, silent?: boolean, success: boolean, user: boolean, index?: integer, title?: string))
+
+---Add profilemanager "created" internal listener
+---@alias addInternal_profilemanager_created fun(typename: typename, handler: fun(self: profilemanager, silent?: boolean, user: boolean, index: integer, title: string))
+
+---Add profilemanager "renamed" internal listener
+---@alias addInternal_profilemanager_renamed fun(typename: typename, handler: fun(self: profilemanager, silent?: boolean, success: boolean, user: boolean, index: any, title?: string))
+
+---Add profilemanager "deleted" internal listener
+---@alias addInternal_profilemanager_deleted fun(typename: typename, handler: fun(self: profilemanager, silent?: boolean, success: boolean, user: boolean, index: any, title?: string))
+
+---Add profilemanager "reset" internal listener
+---@alias addInternal_profilemanager_reset fun(typename: typename, handler: fun(self: profilemanager, silent?: boolean, success: boolean, user: boolean, index: any, title?: string))
+
+---Add profilemanager "loaded" internal listener
+---@alias addInternal_profilemanager_loaded fun(typename: typename, handler: fun(self: profilemanager, silent?: boolean, user: boolean))
+
 ---@class protoSynth_protoBuilders : { [typename_profilemanager]: fun(profilemanager: profilemanager, typename: typename_profilemanager) }
+
+---Initialize the Profilemanager layer of an instance
+---@alias initialize_profilemanager fun(self: profilemanager, t: parameters_profilemanager, accountData: table|profileStorage, characterData: table|characterProfileData, defaultData: table)
 
 ---Create a non-GUI profilemanager widget instance with live database management and profile selection logic
 ---@param accountData CreateProfilemanager_param1 Reference to the account-bound SavedVariables addon database where profile data is to be stored
@@ -5110,7 +5203,24 @@ end
 
 ---@alias typename_addonmanager "Addonmanager"
 
+---@alias addonmanager_addon table<addonmanager, string>
+
+---@alias addonmanager_date table<addonmanager, string>
+
+---@alias addonmanager_changelog table<addonmanager, string[][]|string>
+
+---@alias addonmanager_changelogHistory table<addonmanager, string[][]|string>
+
+---Internal event handler registry
+---@alias addonmanager_changed table<typename, fun(self: addonmanager, silent?: boolean, user: boolean)[]>?
+
+---Add addonmanager "changed" internal listener
+---@alias addInternal_addonmanager_changed fun(typename: typename, handler: fun(self: addonmanager, silent?: boolean, user: boolean))
+
 ---@class protoSynth_protoBuilders : { [typename_addonmanager]: fun(addonmanager: addonmanager, typename: typename_addonmanager) }
+
+---Initialize the Addonmanager layer of an instance
+---@alias initialize_addonmanager fun(self: addonmanager, t: parameters_addonmanager)
 
 ---Create a non-GUI addonmanager instance providing extended utility on top of Blizzard's [C_AddOns](https://warcraft.wiki.gg/wiki/World_of_Warcraft_API#AddOns) & [C_AddOnProfiler](https://warcraft.wiki.gg/wiki/World_of_Warcraft_API#AddOnProfiler) API collections
 ---@param t? parameters_addonmanager Optional parameters

@@ -16,7 +16,7 @@ local prototypes = {} ---@type protoSynth_prototypes
 local protoProxies ---@type protoSynth_protoProxies
 
 local progenitors = {} ---@type protoSynth_progenitors
-local protoBuilders = {} ---@type protoSynth_protoBuilders
+local protoBuilders = {} ---@cast protoBuilders protoSynth_protoBuilders
 
 local typenames ---@type protoSynth_typenames
 
@@ -6600,54 +6600,39 @@ end
 progenitors.Settingsmanager = "Widget" ---@type typename_widget
 
 local datamanagementEntry ---
-local settingsmanager_autoLoad ---@type table<settingsmanager, true>
-local settingsmanager_autoSave ---@type table<settingsmanager, true>
+local settingsmanager_autoLoad ---@type settingsmanager_autoLoad
+local settingsmanager_autoSave ---@type settingsmanager_autoSave
 
-local settingsmanager_loaded ---@type table<typename, fun(self: settingsmanager, silent?: boolean, user: boolean)[]>? Internal event handler registry
-local settingsmanager_saved ---@type table<typename, fun(self: settingsmanager, silent?: boolean, user: boolean)[]>? Internal event handler registry
-local settingsmanager_applied ---@type table<typename, fun(self: settingsmanager, silent?: boolean, user: boolean)[]>? Internal event handler registry
-local settingsmanager_reverted ---@type table<typename, fun(self: settingsmanager, silent?: boolean, user: boolean)[]>? Internal event handler registry
-local settingsmanager_reset ---@type table<typename, fun(self: settingsmanager, silent?: boolean, user: boolean)[]>? Internal event handler registry
+local settingsmanager_loaded ---@type settingsmanager_loaded
+local settingsmanager_saved ---@type settingsmanager_saved
+local settingsmanager_applied ---@type settingsmanager_applied
+local settingsmanager_reverted ---@type settingsmanager_reverted
+local settingsmanager_reset ---@type settingsmanager_reset
 
----Add settingsmanager "loaded" internal listener
----@param typename typename
----@param handler fun(self: settingsmanager, silent?: boolean, user: boolean)
 local function addInternal_settingsmanager_loaded(typename, handler)
 	if not settingsmanager_loaded then settingsmanager_loaded = {} end
 
 	addInternal(typename, settingsmanager_loaded, handler)
 end
 
----Add settingsmanager "saved" internal listener
----@param typename typename
----@param handler fun(self: settingsmanager, silent?: boolean, user: boolean)
 local function addInternal_settingsmanager_saved(typename, handler)
 	if not settingsmanager_saved then settingsmanager_saved = {} end
 
 	addInternal(typename, settingsmanager_saved, handler)
 end
 
----Add settingsmanager "applied" internal listener
----@param typename typename
----@param handler fun(self: settingsmanager, silent?: boolean, user: boolean)
 local function addInternal_settingsmanager_applied(typename, handler)
 	if not settingsmanager_applied then settingsmanager_applied = {} end
 
 	addInternal(typename, settingsmanager_applied, handler)
 end
 
----Add settingsmanager "reverted" internal listener
----@param typename typename
----@param handler fun(self: settingsmanager, silent?: boolean, user: boolean)
 local function addInternal_settingsmanager_reverted(typename, handler)
 	if not settingsmanager_reverted then settingsmanager_reverted = {} end
 
 	addInternal(typename, settingsmanager_reverted, handler)
 end
 
----Add settingsmanager "reset" internal listener
----@param typename typename
----@param handler fun(self: settingsmanager, silent?: boolean, user: boolean)
 local function addInternal_settingsmanager_reset(typename, handler)
 	if not settingsmanager_reset then settingsmanager_reset = {} end
 
@@ -7079,76 +7064,58 @@ end
 
 progenitors.Profilemanager = "Construct" ---@type typename_construct
 
-local profiles_accountData ---@type table<profilemanager, profileStorage>
-local profiles_characterData ---@type table<profilemanager, characterProfileData>
-local profiles_defaultData ---@type table<profilemanager, table>
+local profiles_accountData ---@type profiles_accountData
+local profiles_characterData ---@type profiles_characterData
+local profiles_defaultData ---@type profiles_defaultData
 
-local profiles_deletePopup ---@type table<profilemanager, string>
-local profiles_resetPopup ---@type table<profilemanager, string>
+local profiles_deletePopup ---@type profiles_deletePopup
+local profiles_resetPopup ---@type profiles_resetPopup
 
-local profiles_activeIndex ---@type table<profilemanager, integer>
+local profiles_activeIndex ---@type profiles_activeIndex
 
-local profiles_category ---@type table<profilemanager, string>
-local profiles_valueChecker ---@type table<profilemanager, function>
-local profiles_onRecovery ---@type table<profilemanager, function>
-local profiles_recoveryMap ---@type table<profilemanager, table>
+local profiles_category ---@type profiles_category
+local profiles_valueChecker ---@type profiles_valueChecker
+local profiles_onRecovery ---@type profiles_onRecovery
+local profiles_recoveryMap ---@type profiles_recoveryMap
 
-local profilemanager_activated ---@type table<typename, fun(self: profilemanager, silent?: boolean, success: boolean, user: boolean, index?: integer, title?: string)[]>? Internal event handler registry
-local profilemanager_created ---@type table<typename, fun(self: profilemanager, silent?: boolean, user: boolean, index: integer, title: string)[]>? Internal event handler registry
-local profilemanager_renamed ---@type table<typename, fun(self: profilemanager, silent?: boolean, success: boolean, user: boolean, index: any, title?: string)[]>? Internal event handler registry
-local profilemanager_deleted ---@type table<typename, fun(self: profilemanager, silent?: boolean, success: boolean, user: boolean, index: any, title?: string)[]>? Internal event handler registry
-local profilemanager_reset ---@type table<typename, fun(self: profilemanager, silent?: boolean, success: boolean, user: boolean, index: any, title?: string)[]>? Internal event handler registry
-local profilemanager_loaded ---@type table<typename, fun(self: profilemanager, silent?: boolean, user: boolean)[]>? Internal event handler registry
+local profilemanager_activated ---@type profilemanager_activated
+local profilemanager_created ---@type profilemanager_created
+local profilemanager_renamed ---@type profilemanager_renamed
+local profilemanager_deleted ---@type profilemanager_deleted
+local profilemanager_reset ---@type profilemanager_reset
+local profilemanager_loaded ---@type profilemanager_loaded
 
----Add profilemanager "activated" internal listener
----@param typename typename
----@param handler fun(self: profilemanager, silent?: boolean, success: boolean, user: boolean, index?: integer, title?: string)
-local function addInternal_profilemanager_activated(typename, handler)
+local function addInternal_profilemanager_activated(typename, handler) ---@type addInternal_profilemanager_activated
 	if not profilemanager_activated then profilemanager_activated = {} end
 
 	addInternal(typename, profilemanager_activated, handler)
 end
 
----Add profilemanager "created" internal listener
----@param typename typename
----@param handler fun(self: profilemanager, silent?: boolean, user: boolean, index: integer, title: string)
-local function addInternal_profilemanager_created(typename, handler)
+local function addInternal_profilemanager_created(typename, handler) ---@type addInternal_profilemanager_created
 	if not profilemanager_created then profilemanager_created = {} end
 
 	addInternal(typename, profilemanager_created, handler)
 end
 
----Add profilemanager "renamed" internal listener
----@param typename typename
----@param handler fun(self: profilemanager, silent?: boolean, success: boolean, user: boolean, index: any, title?: string)
-local function addInternal_profilemanager_renamed(typename, handler)
+local function addInternal_profilemanager_renamed(typename, handler) ---@type addInternal_profilemanager_renamed
 	if not profilemanager_renamed then profilemanager_renamed = {} end
 
 	addInternal(typename, profilemanager_renamed, handler)
 end
 
----Add profilemanager "deleted" internal listener
----@param typename typename
----@param handler fun(self: profilemanager, silent?: boolean, success: boolean, user: boolean, index: any, title?: string)
-local function addInternal_profilemanager_deleted(typename, handler)
+local function addInternal_profilemanager_deleted(typename, handler) ---@type addInternal_profilemanager_deleted
 	if not profilemanager_deleted then profilemanager_deleted = {} end
 
 	addInternal(typename, profilemanager_deleted, handler)
 end
 
----Add profilemanager "reset" internal listener
----@param typename typename
----@param handler fun(self: profilemanager, silent?: boolean, success: boolean, user: boolean, index: any, title?: string)
-local function addInternal_profilemanager_reset(typename, handler)
+local function addInternal_profilemanager_reset(typename, handler) ---@type addInternal_profilemanager_reset
 	if not profilemanager_reset then profilemanager_reset = {} end
 
 	addInternal(typename, profilemanager_reset, handler)
 end
 
----Add profilemanager "loaded" internal listener
----@param typename typename
----@param handler fun(self: profilemanager, silent?: boolean, user: boolean)
-local function addInternal_profilemanager_loaded(typename, handler)
+local function addInternal_profilemanager_loaded(typename, handler) ---@type addInternal_profilemanager_loaded
 	if not profilemanager_loaded then profilemanager_loaded = {} end
 
 	addInternal(typename, profilemanager_loaded, handler)
@@ -7389,13 +7356,7 @@ function protoBuilders.Profilemanager(profilemanager)
 	end
 end
 
----Initialize the Profilemanager layer of an instance
----@param self profilemanager
----@param t parameters_profilemanager
----@param accountData table|profileStorage
----@param characterData table|characterProfileData
----@param defaultData table
-local function initialize_profilemanager(self, t, accountData, characterData, defaultData)
+local function initialize_profilemanager(self, t, accountData, characterData, defaultData) ---@type initialize_profilemanager
 	addListeners(self, t.listeners, { "activated", "created", "renamed", "deleted", "reset", "loaded", })
 
 	self.data = {}
@@ -7880,17 +7841,14 @@ end
 
 progenitors.Addonmanager = "Construct" ---@type typename_construct
 
-local addonmanager_addon ---@type table<addonmanager, string>
-local addonmanager_date ---@type table<addonmanager, string>
-local addonmanager_changelog ---@type table<addonmanager, string[][]|string>
-local addonmanager_changelogHistory ---@type table<addonmanager, string[][]|string>
+local addonmanager_addon ---@type addonmanager_addon
+local addonmanager_date ---@type addonmanager_date
+local addonmanager_changelog ---@type addonmanager_changelog
+local addonmanager_changelogHistory ---@type addonmanager_changelogHistory
 
-local addonmanager_changed ---@type table<typename, fun(self: addonmanager, silent?: boolean, user: boolean)[]>? Internal event handler registry
+local addonmanager_changed ---@type addonmanager_changed
 
----Add addonmanager "changed" internal listener
----@param typename typename
----@param handler fun(self: addonmanager, silent?: boolean, user: boolean)
-local function addInternal_addonmanager_changed(typename, handler)
+local function addInternal_addonmanager_changed(typename, handler) ---@type addInternal_addonmanager_changed
 	if not addonmanager_changed then addonmanager_changed = {} end
 
 	addInternal(typename, addonmanager_changed, handler)
@@ -7997,10 +7955,7 @@ function protoBuilders.Addonmanager(addonmanager)
 	end
 end
 
----Initialize the Addonmanager layer of an instance
----@param self addonmanager
----@param t parameters_addonmanager
-local function initialize_addonmanager(self, t)
+local function initialize_addonmanager(self, t) ---@type initialize_addonmanager
 	addListeners(self, t.listeners, { "changed", })
 
 	self:SetAddon(t.addon, t.changelog)
