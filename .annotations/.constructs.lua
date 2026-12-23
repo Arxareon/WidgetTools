@@ -1,4 +1,5 @@
 --@meta --NOTE: Annotations are for development purposes only, providing live documentation via Lua Language Server. This file does not need to be loaded by the game client.
+---@diagnostic disable: missing-return
 
 local wt = {} ---@class toolbox
 
@@ -114,8 +115,6 @@ function wt.IsType(object, typename)
 
 	---Return the `true` if the object is a widget (and optionally also of `typename`)
 	---@alias IsWidget_return boolean
-
-	return false
 end
 
 
@@ -195,7 +194,7 @@ function wt.CreateConstruct(t)
 
 		---Returns the type list of this widget
 		---@return table<typename, true>
-		function _:GetTypes() return {} end
+		function _:GetTypes() end
 
 		---Checks and returns if the type of this construct matches the name provided
 		---@param typename construct_IsType_typename WidgetTools typename to check if this instance is of this specific type
@@ -206,8 +205,6 @@ function wt.CreateConstruct(t)
 
 			---WidgetTools typename to check if this instance is of this specific type
 			---@alias construct_IsType_typename typename|typename_construct
-
-			return false
 		end
 
 		--[ Events ]
@@ -264,8 +261,6 @@ function wt.CreateConstruct(t)
 		---@param handler construct_handler_assigned<T> Called when an "assigned" event is invoked after `construct:SetProperty(...)` was called
 		---@param callIndex? eventHandlerCallIndex Set when to call the handler function in the execution order | ***Default:*** *last position*
 		function _:AddListener_assigned(handler, callIndex) end
-
-	return _
 end
 
 
@@ -338,7 +333,7 @@ function wt.CreateChatmanager(keywords, t)
 
 		---comment
 		---@return string
-		function _.GetKeywords() return "" end
+		function _.GetKeywords() end
 
 		---Set the command list of this chatmanager
 		---@param commands chatCommandData[] Array of commands to register under the chat keyword managed by this chatmanager
@@ -369,7 +364,7 @@ function wt.CreateChatmanager(keywords, t)
 		---@param ... any Any further arguments are used as the payload of the command, passed over to its handler
 		---***
 		---@return boolean # Whether the command was found and the handler called successfully
-		function _:Trigger(command, ...) return false end
+		function _:Trigger(command, ...) end
 end
 
 
@@ -495,11 +490,11 @@ function wt.CreateWidget(t)
 		---@param index? integer If set, add this widget at the specified order index in the current list of children | ***Default:*** *last position*
 		---@return boolean # `true` on success, `false` if `parent` was invalid
 		---@return integer|nil # The current order index this widget was placed at | ***Default:*** `nil` *parent was not set*
-		function _:SetParent(parent, independent, index) return false end
+		function _:SetParent(parent, independent, index) end
 
 		---Check if this widget is set as independent and its enabled state is unlinked from the enabled state of its parent when parented
 		---@return boolean
-		function _:IsIndependent() return false end
+		function _:IsIndependent() end
 
 		---Set whether to keep the enabled state of this widget unlinked from the enabled state of its parent when parented
 		---@param independent? boolean ***Default:*** `true`
@@ -510,7 +505,7 @@ function wt.CreateWidget(t)
 		---Check if the specified widget is a child of this widget
 		---@param child any
 		---@return boolean
-		function _:HasChild(child) return false end
+		function _:HasChild(child) end
 
 		---Return a child at the specified order index
 		---@param index integer
@@ -519,7 +514,7 @@ function wt.CreateWidget(t)
 
 		---Get a copy of the current list of children
 		---@return widget[] children Ordered array of child widget references
-		function _:GetChildren() return {} end
+		function _:GetChildren() end
 
 		---Assign a new child to this widget
 		---@param child widget Reference to the widget to add
@@ -529,7 +524,7 @@ function wt.CreateWidget(t)
 		--- - ***Note:*** Ordering indexes can shift as new children get injected or removed, but relative order is always preserved.
 		---@return boolean # `true` on success, `false` if `child` was invalid
 		---@return integer|nil # The current order index `child` was placed at | ***Default:*** `nil` *child was not added*
-		function _:AddChild(child, independent, index) return false end
+		function _:AddChild(child, independent, index) end
 
 		---Remove a child from this widget
 		---@param child widget Reference to the child widget to unassign
@@ -545,8 +540,6 @@ function wt.CreateWidget(t)
 
 			---`true` if the widget is enabled
 			---@alias widget_isEnabled_return_enabled boolean
-
-			return false
 		end
 
 		---Set the enabled state of this widget
@@ -589,7 +582,7 @@ function wt.CreateWidget(t)
 		---Add a new dependency tying the enabled state of the widget to specified dependency based on the specified rules
 		---@param rule dependencyRule
 		---@return boolean success `true` if the provided `rule` passed verification and the dependency was registered
-		function _:AddDependency(rule) return false end
+		function _:AddDependency(rule) end
 
 		---Replace all registered dependencies of this widget with the provided dependency rule list
 		---@param rules? dependencyRule[] ***Default:*** `nil` *clear all current dependencies*
@@ -597,9 +590,7 @@ function wt.CreateWidget(t)
 
 		---Check and evaluate all dependencies of this widget
 		---@return boolean # `false` if any of the currently set dependencies evaluate to `false`, `true` if none do
-		function _:CheckDependencies() return false end
-
-	return _
+		function _:CheckDependencies() end
 end
 
 
@@ -729,7 +720,7 @@ function wt.CreateList(t)
 		---@param lock boolean? If `true`, remove the ability to redefine this list again | ***Default:*** `false`
 		---@param silent? boolean If `false`, invoke "updated" and "added" events and call registered listeners | ***Default:*** `false`
 		---@return boolean # `true` on successful, `false` if the recount was prevented by the list being locked
-		function _:Redefine(typename, count, parameters, lock, silent) return false end
+		function _:Redefine(typename, count, parameters, lock, silent) end
 
 		---Update the item list, adding new, removing unneeded or reusing existing inactive child widgets, then update the item parameters
 		---@param count? integer Number of items to have in the list | ***Default:*** *no limit*
@@ -737,7 +728,7 @@ function wt.CreateList(t)
 		---@param lock boolean? If `true`, remove the ability to recount this list again | ***Default:*** `false`
 		---@param silent? boolean If `false`, invoke "updated" and "added" events and call registered listeners | ***Default:*** `false`
 		---@return boolean # `true` on successful, `false` if the recount was prevented by the list being locked
-		function _:Recount(count, parameters, lock, silent) return false end
+		function _:Recount(count, parameters, lock, silent) end
 
 		---Update the items in the list via a set of optional parameters
 		---@param parameters? table<integer, table> Set of optional parameters to set specific items up with | ***Default:*** *current set of parameters*
@@ -747,8 +738,6 @@ function wt.CreateList(t)
 		--[ Events ]
 
 		--ADD events
-
-	return _
 end
 
 
@@ -802,8 +791,6 @@ function wt.CreateContainer(t, lite)
 
 		---@class guiFrame
 		---@field frame Frame Widget GUI parent frame
-
-	return _
 end
 
 ---@alias typename_customContainer "CustomContainer"
@@ -871,8 +858,6 @@ function wt.CreateCustomContainer(t, lite)
 	---@class customContainer : container
 	---@field frame Frame|BackdropTemplate Widget GUI customizable parent frame with BackdropTemplate
 	local _ = {}
-
-	return _
 end
 
 --[ Panel ]
@@ -960,8 +945,6 @@ function wt.CreatePanel(t, ancestor, lite)
 	---@field title? FontString Reference to the title textline appearing above the panel
 	---@field description? FontString Reference to the description textline appearing in the panel
 	local _ = {}
-
-	return _
 end
 
 
@@ -1028,8 +1011,6 @@ function wt.CreateAction(t, ancestor)
 		---@param handler action_handler_triggered<T> Called when a "triggered" event is invoked after `action:Trigger(...)` was called
 		---@param callIndex? eventHandlerCallIndex Set when to call the handler function in the execution order | ***Default:*** *last position*
 		function _:AddListener_triggered(handler, callIndex) end
-
-	return _
 end
 
 --[ Button ]
@@ -1083,8 +1064,6 @@ function wt.CreateButton(t, ancestor, lite)
 
 			--| Parameters
 		end
-
-	return _
 end
 
 ---@alias typename_customButton "CustomButton"
@@ -1118,8 +1097,6 @@ function wt.CreateCustomButton(t, ancestor, lite)
 	---@class customButton : actionButton
 	---@field template Button|BackdropTemplate
 	local _ = {}
-
-	return _
 end
 
 
@@ -1239,7 +1216,7 @@ function wt.CreateDatamanager(t)
 		---Turn a value into a formatted string
 		---@param value datamanager_value_optional ***Default:*** *current value*
 		---@return string
-		function _:Format(value) return "" end
+		function _:Format(value) end
 
 		---Returns the current value of the widget
 		---@return datamanager_value
@@ -1315,8 +1292,6 @@ function wt.CreateDatamanager(t)
 		---@param handler datamanager_handler_saved<T> Called when an "saved" event is invoked after the data of this widget has been saved to storage
 		---@param callIndex? eventHandlerCallIndex Set when to call the handler function in the execution order | ***Default:*** *last position*
 		function _:AddListener_saved(handler, callIndex) end
-
-	return _
 end
 
 
@@ -1379,7 +1354,7 @@ function wt.CreateBinary(t)
 		---Validate a value to be accepted by the widget
 		---@param value? binary_value_optional ***Default:*** *current value*
 		---@return binary_value
-		function _:Verify(value) return false end
+		function _:Verify(value) end
 
 			---***Default:*** *current value*
 			---@alias binary_value_optional binary_value?
@@ -1387,11 +1362,11 @@ function wt.CreateBinary(t)
 		---Turn a logical state value into a formatted string
 		---@param value binary_value_optional ***Default:*** *current value*
 		---@return string
-		function _:Format(value) return "" end
+		function _:Format(value) end
 
 		---Returns the current value of the widget
 		---@return binary_value
-		function _:GetValue() return false end
+		function _:GetValue() end
 
 		---Verify and set the value of the widget
 		---@param value? binary_value_optional ***Default:*** *current value*
@@ -1410,7 +1385,7 @@ function wt.CreateBinary(t)
 
 		---Get the currently set default value
 		---@return binary_value
-		function _:GetDefault() return false end
+		function _:GetDefault() end
 
 		---Set the default value
 		---@param value binary_value_optional ***Default:*** *current value*
@@ -1448,8 +1423,6 @@ function wt.CreateBinary(t)
 		---Set whether to immediately commit the data to storage whenever it's changed via the widget
 		---@param instantSave boolean? ***Default:*** `true`
 		function _:SetInstantSave(instantSave) end
-
-	return _
 end
 
 --[ Toggle Button]
@@ -1517,8 +1490,6 @@ function wt.CreateCheckbox(t, ancestor, lite)
 		---@param handler checkbox_handler_changed Called when a "changed" event is invoked after `checkbox:SetValue(...)` was called
 		---@param callIndex? eventHandlerCallIndex Set when to call the handler function in the execution order | ***Default:*** *last position*
 		function _:AddListener_changed(handler, callIndex) end
-
-	return _
 end
 
 ---@alias typename_classicCheckbox "ClassicCheckbox"
@@ -1560,8 +1531,6 @@ function wt.CreateClassicCheckbox(t, ancestor, lite)
 			---@param handler classicCheckbox_handler_changed Handler function to call on trigger
 			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
 			function _:AddListener_changed(handler, callIndex) end
-
-	return _
 end
 
 ---@alias typename_radiobutton "Radiobutton"
@@ -1603,7 +1572,7 @@ function wt.CreateRadiobutton(t, ancestor, lite)
 
 		---Returns the type list of this widget
 		---@return { [typename_construct]: true, [typename_widget]: true, [typename_datamanager]: true, [typename_binary]: true, [typename_radiobutton]: true, }
-		function _:GetTypes() return {} end
+		function _:GetTypes() end
 
 		--[ Events ]
 
@@ -1625,8 +1594,6 @@ function wt.CreateRadiobutton(t, ancestor, lite)
 			---@param handler radiobutton_handler_changed Handler function to call on trigger
 			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
 			function _:AddListener_changed(handler, callIndex) end
-
-	return _
 end
 
 
@@ -1652,7 +1619,7 @@ function wt.CreateSelectionmanager(t)
 
 		---Returns the type list of this widget
 		---@return { [typename_construct]: true, [typename_widget]: true, [typename_datamanager]: true, [typename_binary]: true, [typename_selectionBinary]: true }
-		function i:GetTypes() return {} end
+		function i:GetTypes() end
 
 			---@alias typename_selectionBinary "SelectionBinary"
 
@@ -1766,8 +1733,6 @@ function wt.CreateSelectionmanager(t)
 		---@param user? boolean If `true`, mark the call as being the result of a user interaction | ***Default:*** `false`
 		---@param silent? boolean If `false`, invoke a "selected" event and call registered listeners | ***Default:*** `false`
 		function _:SetValue(index, user, silent) end
-
-	return _
 end
 
 ---@alias typename_anchorSelectionmanager "AnchorSelectionmanager"
@@ -1784,7 +1749,7 @@ function wt.CreateAnchorSelectionmanager(t)
 		---Utility called to read the data from storage (and convert, evaluate or modify it as needed)
 		---***
 		---@return boolean data
-		local function reader() return false end ---@cast reader +?
+		local function reader() end ---@cast reader +?
 
 		---Utility called to write the data to storage (and convert, evaluate or modify it as needed)
 		---***
@@ -1894,8 +1859,6 @@ function wt.CreateAnchorSelectionmanager(t)
 		---@param silent? boolean If `false`, invoke a "selected" event and call registered listeners | ***Default:*** `false`
 		---<p></p>
 		function _:SetValue(selected, user, silent) end
-
-	return _
 end
 
 ---@alias typename_verticalitySelectionmanager "VerticalitySelectionmanager"
@@ -1912,7 +1875,7 @@ function wt.CreateVerticalitySelectionmanager(t)
 		---Utility called to read the data from storage (and convert, evaluate or modify it as needed)
 		---***
 		---@return boolean data
-		local function reader() return false end ---@cast reader +?
+		local function reader() end ---@cast reader +?
 
 		---Utility called to write the data to storage (and convert, evaluate or modify it as needed)
 		---***
@@ -2023,8 +1986,6 @@ function wt.CreateVerticalitySelectionmanager(t)
 		---@param silent? boolean If `false`, invoke a "selected" event and call registered listeners | ***Default:*** `false`
 		---<p></p>
 		function _:SetValue(selected, user, silent) end
-
-	return _
 end
 
 ---@alias typename_horizontalitySelectionmanager "HorizontalitySelectionmanager"
@@ -2041,7 +2002,7 @@ function wt.CreateHorizontalitySelectionmanager(t)
 		---Utility called to read the data from storage (and convert, evaluate or modify it as needed)
 		---***
 		---@return boolean data
-		local function reader() return false end ---@cast reader +?
+		local function reader() end ---@cast reader +?
 
 		---Utility called to write the data to storage (and convert, evaluate or modify it as needed)
 		---***
@@ -2152,8 +2113,6 @@ function wt.CreateHorizontalitySelectionmanager(t)
 		---@param silent? boolean If `false`, invoke a "selected" event and call registered listeners | ***Default:*** `false`
 		---<p></p>
 		function _:SetValue(selected, user, silent) end
-
-	return _
 end
 
 ---@alias typename_strataSelectionmanager "StrataSelectionmanager"
@@ -2170,7 +2129,7 @@ function wt.CreateStrataSelectionmanager(t)
 		---Utility called to read the data from storage (and convert, evaluate or modify it as needed)
 		---***
 		---@return boolean data
-		local function reader() return false end ---@cast reader +?
+		local function reader() end ---@cast reader +?
 
 		---Utility called to write the data to storage (and convert, evaluate or modify it as needed)
 		---***
@@ -2281,8 +2240,6 @@ function wt.CreateStrataSelectionmanager(t)
 		---@param silent? boolean If `false`, invoke a "selected" event and call registered listeners | ***Default:*** `false`
 		---<p></p>
 		function _:SetValue(selected, user, silent) end
-
-	return _
 end
 
 ---@alias typename_fontSelectionmanager "FontSelectionmanager"
@@ -2299,7 +2256,7 @@ function wt.CreateFontSelectionmanager(t)
 		---Utility called to read the data from storage (and convert, evaluate or modify it as needed)
 		---***
 		---@return boolean data
-		local function reader() return false end ---@cast reader +?
+		local function reader() end ---@cast reader +?
 
 		---Utility called to write the data to storage (and convert, evaluate or modify it as needed)
 		---***
@@ -2410,8 +2367,6 @@ function wt.CreateFontSelectionmanager(t)
 		---@param silent? boolean If `false`, invoke a "selected" event and call registered listeners | ***Default:*** `false`
 		---<p></p>
 		function _:SetValue(selected, user, silent) end
-
-	return _
 end
 
 --[ Selector ]
@@ -2508,7 +2463,7 @@ function wt.CreateSelector(t, ancestor, lite)
 
 		---Returns the type list of this widget
 		---@return { [typename_construct]: true, [typename_widget]: true, [typename_datamanager]: true, [typename_selectionmanager]: true, [typename_selector]: true, }
-		function _:GetTypes() return {} end
+		function _:GetTypes() end
 
 
 		--[ Events ]
@@ -2541,8 +2496,6 @@ function wt.CreateSelector(t, ancestor, lite)
 			---@param handler selector_handler_added Handler function to call on trigger
 			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
 			function _:AddListener_added(handler, callIndex) end
-
-	return _
 end
 
 ---@alias typename_dropdownSelector "DropdownSelector"
@@ -2661,8 +2614,6 @@ function wt.CreateDropdownSelector(t, ancestor, lite)
 			---@param handler dropdownSelector_handler_added Handler function to call on trigger
 			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
 			function _:AddListener_added(handler, callIndex) end
-
-	return _
 end
 
 ---@alias typename_specialRadiogroup "SpecialRadiogroup"
@@ -2739,8 +2690,6 @@ function wt.CreateSpecialRadiogroup(itemset, t, ancestor, lite)
 			---@param handler specialRadiogroup_handler_changed Handler function to call on trigger
 			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
 			function _:AddListener_changed(handler, callIndex) end
-
-	return _
 end
 
 
@@ -2760,7 +2709,7 @@ function wt.CreateMultiselectionmanager(t)
 		---Utility called to read the data from storage (and convert, evaluate or modify it as needed)
 		---***
 		---@return boolean data
-		local function reader() return false end ---@cast reader +?
+		local function reader() end ---@cast reader +?
 
 		---Utility called to write the data to storage (and convert, evaluate or modify it as needed)
 		---***
@@ -2903,7 +2852,7 @@ function wt.CreateMultiselectionmanager(t)
 
 		---Get the currently set default value
 		---@return boolean[] default
-		function _:GetDefault() return {} end
+		function _:GetDefault() end
 
 		---Set the default value
 		---@param selections? boolean[] | ***Default:*** *no selected items: `false[]`*
@@ -2911,7 +2860,7 @@ function wt.CreateMultiselectionmanager(t)
 
 		---Returns the list of all items and their current states
 		---@return boolean[] selections Indexed list of item states
-		function _:GetValue() return {} end
+		function _:GetValue() end
 
 		---Set the specified items as selected
 		---@param selections? boolean[] Indexed list of item states | ***Default:*** *no selected items: `false[]`*
@@ -2925,8 +2874,6 @@ function wt.CreateMultiselectionmanager(t)
 		---@param user? boolean If `true`, mark the call as being the result of a user interaction | ***Default:*** `false`
 		---@param silent? boolean If `false`, invoke "selected" and "limited" events and call registered listeners | ***Default:*** `false`
 		function _:SetSelected(index, selected, user, silent) end
-
-	return _
 end
 
 --[ Multiselector ]
@@ -3046,8 +2993,6 @@ function wt.CreateMultiselector(t, ancestor, lite)
 			---@param handler multiselector_handler_limited Handler function to call on trigger
 			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
 			function _:AddListener_limited(handler, callIndex) end
-
-	return _
 end
 
 
@@ -3135,7 +3080,7 @@ function wt.CreateTextual(t)
 
 		---Get the currently set default value
 		---@return string default
-		function _:GetDefault() return "" end
+		function _:GetDefault() end
 
 		---Set the default value
 		---@param text string | ***Default:*** `""`
@@ -3143,7 +3088,7 @@ function wt.CreateTextual(t)
 
 		---Returns the current text value of the widget
 		---@return string
-		function _:GetValue() return "" end
+		function _:GetValue() end
 
 		---Set the text value of the widget
 		---***
@@ -3151,8 +3096,6 @@ function wt.CreateTextual(t)
 		---@param user? boolean If `true`, mark the call as being the result of a user interaction | ***Default:*** `false`
 		---@param silent? boolean If `false`, invoke a "changed" event and call registered listeners | ***Default:*** `false`
 		function _:SetValue(text, user, silent) end
-
-	return _
 end
 
 --[ Editbox]
@@ -3251,8 +3194,6 @@ function wt.CreateEditbox(t, ancestor, lite)
 			---@param handler editbox_handler_changed Handler function to call on trigger
 			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
 			function _:AddListener_changed(handler, callIndex) end
-
-	return _
 end
 
 ---@alias typename_customEditbox "CustomEditbox"
@@ -3323,8 +3264,6 @@ function wt.CreateCustomEditbox(t, ancestor, lite)
 			---@param handler customEditbox_handler_changed Handler function to call on trigger
 			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
 			function _:AddListener_changed(handler, callIndex) end
-
-	return _
 end
 
 ---@alias typename_multilineEditbox "MultilineEditbox"
@@ -3412,8 +3351,6 @@ function wt.CreateMultilineEditbox(t, ancestor, lite)
 			---@param handler multilineEditbox_handler_changed Handler function to call on trigger
 			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
 			function _:AddListener_changed(handler, callIndex) end
-
-	return _
 end
 
 --[ Copybox]
@@ -3446,8 +3383,6 @@ function wt.CreateCopybox(t)
 	---@field label FontString|nil
 	---@field textual customEditbox|textual|nil
 	local _ = {}
-
-	return {}
 end
 
 --[ Popup Inputbox]
@@ -3514,7 +3449,7 @@ function wt.CreateNumeric(t)
 		---Utility called to read the data from storage (and convert, evaluate or modify it as needed)
 		---***
 		---@return boolean data
-		local function reader() return false end ---@cast reader +?
+		local function reader() end ---@cast reader +?
 
 		---Utility called to write the data to storage (and convert, evaluate or modify it as needed)
 		---***
@@ -3636,7 +3571,7 @@ function wt.CreateNumeric(t)
 
 		---Get the currently set default value
 		---@return number default
-		function _:GetDefault() return 0 end
+		function _:GetDefault() end
 
 		---Set the default value
 		---@param number number | ***Default:*** *no change*
@@ -3644,7 +3579,7 @@ function wt.CreateNumeric(t)
 
 		---Returns the current value of the widget
 		---@return number
-		function _:GetValue() return 0 end
+		function _:GetValue() end
 
 		---Set the value of the widget
 		---***
@@ -3669,7 +3604,7 @@ function wt.CreateNumeric(t)
 
 		---Return the current lower value limit of the widget
 		---@return number
-		function _:GetMin() return 0 end
+		function _:GetMin() end
 
 		---Set the lower value limit of the widget
 		---***
@@ -3679,7 +3614,7 @@ function wt.CreateNumeric(t)
 
 		---Return the current upper value limit of the widget
 		---@return number
-		function _:GetMax() return 0 end
+		function _:GetMax() end
 
 		---Set the upper value limit of the widget
 		---***
@@ -3691,13 +3626,11 @@ function wt.CreateNumeric(t)
 
 		---Return the current value step of the widget
 		---@return number
-		function _:GetStep() return 0 end
+		function _:GetStep() end
 
 		---Return the current alternative value step of the widget
 		---@return number|nil
 		function _:GetAltStep() end
-
-	return _
 end
 
 --[ Slider]
@@ -3810,8 +3743,6 @@ function wt.CreateSlider(t, ancestor, lite)
 			---@param handler slider_handler_max Handler function to call on trigger
 			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
 			function _:AddListener_max(handler, callIndex) end
-
-	return _
 end
 
 ---@alias typename_classicSlider "ClassicSlider"
@@ -3912,8 +3843,6 @@ function wt.CreateClassicSlider(t, ancestor, lite)
 			---@param handler classicSlider_handler_max Handler function to call on trigger
 			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
 			function _:AddListener_max(handler, callIndex) end
-
-	return _
 end
 
 
@@ -3940,7 +3869,7 @@ function wt.CreateColormanager(t)
 		---Utility called to read the data from storage (and convert, evaluate or modify it as needed)
 		---***
 		---@return boolean data
-		local function reader() return false end ---@cast reader +?
+		local function reader() end ---@cast reader +?
 
 		---Utility called to write the data to storage (and convert, evaluate or modify it as needed)
 		---***
@@ -3990,7 +3919,7 @@ function wt.CreateColormanager(t)
 
 		---Returns the type list of this widget
 		---@return { [typename_construct]: true, [typename_widget]: true, [typename_datamanager]: true, [typename_colormanager]: true, }
-		function _:GetTypes() return {} end
+		function _:GetTypes() end
 
 		--[ Events ]
 
@@ -4034,7 +3963,7 @@ function wt.CreateColormanager(t)
 
 		---Get the currently set default value
 		---@return color default
-		function _:GetDefault() return {} end
+		function _:GetDefault() end
 
 		---Set the default value
 		---@param color? color | ***Default:*** *opaque white:* `{ r = 1, g = 1, b = 1, a = 1 }`
@@ -4042,7 +3971,7 @@ function wt.CreateColormanager(t)
 
 		---Returns the currently set channel values wrapped in a color table
 		---@return color
-		function _:GetValue() return {} end
+		function _:GetValue() end
 
 		---Set the managed color values
 		---***
@@ -4058,9 +3987,7 @@ function wt.CreateColormanager(t)
 
 		---Return the active status of this color manager, whether the main color wheel window was opened for and is currently updating the color of this widget
 		---@return boolean active `true` if the color wheel has been opened for this color manager widget
-		function _:IsActive() return false end
-
-	return _
+		function _:IsActive() end
 end
 
 --[ Colorpicker ]
@@ -4141,8 +4068,6 @@ function wt.CreateColorpicker(t, ancestor, lite)
 			---@param handler colorpicker_handler_changed Handler function to call on trigger
 			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
 			function _:AddListener_colored(handler, callIndex) end
-
-	return _
 end
 
 
@@ -4162,7 +4087,7 @@ function wt.CreatePositionmanager(t)
 		---Utility called to read the data from storage (and convert, evaluate or modify it as needed)
 		---***
 		---@return boolean data
-		local function reader() return false end ---@cast reader +?
+		local function reader() end ---@cast reader +?
 
 		---Utility called to write the data to storage (and convert, evaluate or modify it as needed)
 		---***
@@ -4177,8 +4102,6 @@ function wt.CreatePositionmanager(t)
 
 	---@class positionmanager : widget
 	local _ = {}
-
-	return _
 end
 
 --[ Panel ]
@@ -4287,7 +4210,7 @@ function wt.CreatePositionOptions(addon, frame, getData, defaultData, settingsDa
 		---@param i integer Index of the preset to be applied
 		---***
 		---@return boolean success Whether or not the preset under the specified index exists and it could be applied
-		function _:ApplyPreset(i) return false end
+		function _:ApplyPreset(i) end
 
 		---Save the current position & visibility to the custom preset
 		--- - ***Note:*** If the custom preset position data doesn't contain relative frame and point key, value pairs, the position will be converted to absolute position when saved.
@@ -4329,8 +4252,6 @@ function wt.CreateFontmanager(t)
 
 	---@class fontmanager : datamanager
 	local _ = {}
-
-	return _
 end
 
 --[ Panel ]
@@ -4571,8 +4492,6 @@ function wt.CreateSettingsmanager(t)
 		---@param user? boolean If `true`, mark the call as being the result of a user interaction | ***Default:*** `false`
 		---@param silent? boolean If `false`, invoke a "reset" event and call registered listeners | ***Default:*** `false`
 		function _:Reset(user, silent) end
-
-	return _
 end
 
 --[ Settings Page ]
@@ -4673,7 +4592,7 @@ function wt.CreateSettingsPage(t, ancestor)
 
 		---Returns the unique identifier key representing the reset defaults warning popup dialog in the global `StaticPopupDialogs` table, and used as the parameter when calling [`StaticPopup_Show()`](https://warcraft.wiki.gg/wiki/API_StaticPopup_Show) or [`StaticPopup_Hide()`](https://warcraft.wiki.gg/wiki/API_StaticPopup_Hide)
 		---@return string
-		function _:SetResetPopupKey() return "" end
+		function _:SetResetPopupKey() end
 
 		---Toggle the availability of the reset defaults and revert changes cancel buttons for this page
 		---***
@@ -4716,8 +4635,6 @@ function wt.CreateSettingsPage(t, ancestor)
 		---Open the Settings window to this category page
 		--- - ***Note:*** No category page will be opened if `WidgetToolsDB.lite` is `true`.
 		function _:Open() end
-
-	return _
 end
 
 ---@alias typename_settingsCategory "SettingsCategory"
@@ -5012,7 +4929,7 @@ function wt.CreateProfilemanager(accountData, characterData, defaultData, t)
 		---@param silent? boolean If `false`, invoke an "renamed" event and call registered listeners | ***Default:*** `false`
 		---***
 		---@return boolean # `true` on success, `false` if the operation failed
-		function _:Rename(index, name, number, user, silent) return false end
+		function _:Rename(index, name, number, user, silent) end
 
 		---Delete the specified profile
 		---***
@@ -5022,7 +4939,7 @@ function wt.CreateProfilemanager(accountData, characterData, defaultData, t)
 		---@param silent? boolean If `false`, invoke an "deleted" event and call registered listeners | ***Default:*** `false`
 		---***
 		---@return boolean # `true` on success, `false` if the operation failed
-		function _:Delete(index, unsafe, user, silent) return false end
+		function _:Delete(index, unsafe, user, silent) end
 
 		---Reset the specified profile data to default values
 		---***
@@ -5032,7 +4949,7 @@ function wt.CreateProfilemanager(accountData, characterData, defaultData, t)
 		---@param silent? boolean If `false`, invoke an "reset" event and call registered listeners | ***Default:*** `false`
 		---***
 		---@return boolean # `true` on success, `false` if the operation failed
-		function _:Reset(index, unsafe, user, silent) return false end
+		function _:Reset(index, unsafe, user, silent) end
 
 		---Check & fix a profile data table based on the specified sample profile
 		---***
@@ -5040,7 +4957,7 @@ function wt.CreateProfilemanager(accountData, characterData, defaultData, t)
 		---@param compareWith? table  Profile data table to sample | ***Default:*** `defaultData`
 		---***
 		---@return table profileData Reference to `profileData` (it was already updated during the operation, no need for setting it again)
-		function _:Validate(profileData, compareWith) return {} end
+		function _:Validate(profileData, compareWith) end
 
 		---Load profiles data
 		---***
@@ -5049,8 +4966,6 @@ function wt.CreateProfilemanager(accountData, characterData, defaultData, t)
 		---@param user? boolean If `true`, mark the call as being the result of a user interaction | ***Default:*** `false`
 		---@param silent? boolean If `false`, invoke an "loaded" event and call registered listeners | ***Default:*** `false`
 		function _:Load(p, activeProfile, user, silent) end
-
-	return _
 end
 
 --[ Settings Page ]
@@ -5268,11 +5183,11 @@ function wt.CreateAddonmanager(t)
 
 		---Namespace name of the addon
 		---@return string | ***Default:*** `""`
-		function _:GetName() return "" end
+		function _:GetName() end
 
 		---Displayed title
 		---@return string | ***Default:*** `""`
-		function _:GetTitle() return "" end
+		function _:GetTitle() end
 
 		---Description notes
 		---@return string? ***Default:*** `nil`
@@ -5371,13 +5286,7 @@ function wt.CreateAddonmanager(t)
 			---   - **Color formatting - changes:** `#C_`*text to be colored*`_#` (*it will be colored with:* #FF8888EE)
 			---   - **Color formatting - note:** `#O_`*text to be colored*`_#` (*it will be colored with:* #FFEEEE66)</li></ul></li></ul>
 			---@alias CreateAddonmanager_setAddon_param_changelog { [table[]] : string[] }?
-
-			---| Returns
-
-			return false
 		end
-
-	return _
 end
 
 --[ Settings Page ]
@@ -5428,6 +5337,4 @@ function wt.CreateAddonPage(t, ancestor, lite)
 			---@param handler addonPage_handler_changed Handler function to call on trigger
 			---@param callIndex? eventHandlerCallIndex Set when to call the event handler in the execution order | ***Default:*** *last position*
 		function _:AddListener_changed(handler, callIndex) end
-
-	return _
 end

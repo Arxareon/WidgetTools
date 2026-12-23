@@ -206,10 +206,10 @@ function wt.Texture(path, width, height, offsetX, offsetY, t)
 	else return CreateSimpleTextureMarkup(path, height, width, offsetX, offsetY) end
 end
 
-function wt.Clear(s)
-	if type(s) ~= "string" then return s end
+function wt.Clear(text)
+	if type(text) ~= "string" then return text end
 
-	s = s:gsub(
+	text = text:gsub(
 		"|c%x%x%x%x%x%x%x%x", ""
 	):gsub(
 		"|r", ""
@@ -229,7 +229,7 @@ function wt.Clear(s)
 		"{rt%d}", ""
 	)
 
-	return s
+	return text
 end
 
 --[ Hyperlinks ]

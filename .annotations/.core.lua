@@ -1,4 +1,5 @@
 ---@meta --NOTE: Annotations are for development purposes only, providing live documentation via Lua Language Server. This file does not need to be loaded by the game client.
+---@diagnostic disable: missing-return
 
 
 --[[ NAMESPACE ]]
@@ -112,8 +113,6 @@ function w.SortedPairs(t)
 
 	---Function returning the key, value pairs of the table in order
 	---@alias SortedPairs_return_iterator function
-
-	return function() end
 end
 
 --[ Math ]
@@ -131,8 +130,6 @@ function w.Round(number, decimals)
 
 	---Specify the number of decimal places to round the number to | ***Default:*** `0`
 	---@alias Round_param_decimals integer?
-
-	return 0
 end
 
 --[ Formatting ]
@@ -163,8 +160,6 @@ function w.Thousands(value, decimals, round, trim)
 
 	---***Default:*** `""`
 	---@alias Thousands_return string
-
-	return ""
 end
 
 ---Convert the object to an appropriately formatted and colored string based on its type
@@ -185,8 +180,6 @@ function w.ToString(object)
 
 	---Recognized object type
 	---@alias ToString_return_t "Frame"|"FrameScriptObject"|"table"|"boolean"|"number"|"string"|"any"
-
-	return "", "any"
 end
 
 ---Convert a table into a formatted and colored string (appearing as a functional LUA code chunk but including coloring escape sequences)
@@ -212,8 +205,6 @@ function w.TableToString(table, compact)
 
 	---***Default:*** `(WidgetTools.utilities.ToString(table))`
 	---@alias TableToString_return string
-
-	return ""
 end
 
 ---Get an assembled & fully formatted string of a specifically assembled changelog table
@@ -252,8 +243,6 @@ function w.FormatChangelog(changelog, latest)
 
 	---***Default:*** `""`
 	---@alias FormatChangelog_return_c string
-
-	return ""
 end
 
 --[ Tables ]
@@ -558,8 +547,6 @@ function w.TryFont(path, object, size, flags)
 
 	---`true`, if the provided path was valid and the font could be applied to the object, `false` otherwise
 	---@alias TryFont_return boolean
-
-	return false
 end
 
 --[ Events ]
@@ -616,8 +603,6 @@ function w.IsFrame(o)
 
 	---The frame name if the object is named or the debug name if unnamed but recognized as a UI [Object](https://warcraft.wiki.gg/wiki/UIOBJECT_Object) with a parent
 	---@alias IsFrame_return2 string|nil
-
-	return false
 end
 
 ---Find a frame or region by its name (or a subregion if a key is included in the input string) and get a reference to it if it exists
@@ -883,7 +868,7 @@ end
 ---@param min number
 ---@param max number
 ---@return number
-function Clamp(value, min, max) return 0 end
+function Clamp(value, min, max) end
 
 
 --[[ CLASSIC SUPPORT ]]
@@ -893,7 +878,7 @@ function Clamp(value, min, max) return 0 end
 ---@param text string
 ---@param color { r: number, g: number, b: number, a: number|nil }
 ---@return string coloredText
-local function WrapTextInColor_safe(text, color) return "" end
+local function WrapTextInColor_safe(text, color) end
 
 --***Note:*** C_ColorUtil is partially recreated for Classic.
 C_ColorUtil = {

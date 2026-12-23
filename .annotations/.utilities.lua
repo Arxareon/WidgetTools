@@ -1,4 +1,5 @@
 --@meta --NOTE: Annotations are for development purposes only, providing live documentation via Lua Language Server. This file does not need to be loaded by the game client.
+---@diagnostic disable: missing-return
 
 
 --[[ TOOLBOX ]]
@@ -155,8 +156,6 @@ function wt.PackPosition(anchor, relativeTo, relativePoint, offsetX, offsetY)
 
 	---Table containing the position values as used by WidgetTools
 	---@alias PackPosition_return positionData
-
-	return {}
 end
 
 ---Extract, verify and return the position values used by [`Region:SetPoint(...)`](https://warcraft.wiki.gg/wiki/API_ScriptRegionResizing_SetPoint) from a position table used by WidgetTools
@@ -191,8 +190,6 @@ function wt.UnpackPosition(t)
 
 	---***Default:*** `0`
 	---@alias UnpackPosition_return_offsetY number|nil
-
-	return "TOPLEFT"
 end
 
 --[ Color ]
@@ -202,7 +199,7 @@ end
 ---Check if a variable is a valid color table
 ---@param t any
 ---@return color|false
-function wt.IsColor(t) return false end
+function wt.IsColor(t) end
 
 ---Check & silently repair a color data table
 ---@param color any
@@ -213,8 +210,6 @@ function wt.VerifyColor(color)
 
 	---***Default:*** `{ r = 1, g = 1, b = 1, a = 1 }`
 	---@alias VerifyColor_return color
-
-	return { r = 1, g = 1, b = 1 }
 end
 
 --| Conversion
@@ -236,8 +231,6 @@ function wt.PackColor(red, green, blue, alpha)
 
 	---Table containing the color values
 	---@alias PackColor_return colorData
-
-	return {}
 end
 
 ---Extract, verify and return the color values found in a table
@@ -261,8 +254,6 @@ function wt.UnpackColor(color, alpha)
 
 	---***Default:*** `1`
 	---@alias UnpackColor_return_rgb normalizedNumber
-
-	return 1, 1, 1
 end
 
 ---Convert normalized RGB(A) color values to HEX color code
@@ -293,8 +284,6 @@ function wt.ColorToHex(color, alphaFirst, hashtag)
 	--- 	- **RGB:** *`"#2266BB"`*
 	--- 	- **RGBA:** *`"#2266BBAA"`*
 	---@alias ColorToHex_return_hex string
-
-	return ""
 end
 
 ---Convert a HEX color code into normalized RGB(A)
@@ -320,8 +309,6 @@ function wt.HexToColor(hex)
 
 	---***Default:*** `1`
 	---@alias HexToColor_return_rgb number
-
-	return 1, 1, 1
 end
 
 ---Brighten or darken the RGB values of a color by an exponent
@@ -355,8 +342,6 @@ function wt.CreateColor(color)
 
 	---Table containing the color values
 	---@alias CreateColor_param_color colorData|rgbData
-
-	return {}
 end
 
 
@@ -401,15 +386,13 @@ function wt.Texture(path, width, height, offsetX, offsetY, t)
 
 	---***Default:*** `""`
 	---@alias Texture_return string
-
-	return ""
 end
 
 ---Remove most visual formatting (like coloring) & other (like hyperlink) [escape sequences](https://warcraft.wiki.gg/wiki/UI_escape_sequences) from a string
 --- - ***Note:*** *Grammar* escape sequences are not yet supported, and will not be removed.
----@param s string
+---@param text string
 ---@return string s
-function wt.Clear(s) return "" end
+function wt.Clear(text) end
 
 --[ Hyperlinks ]
 
@@ -435,8 +418,6 @@ function wt.Hyperlink(linkType, content, text)
 
 	---***Default:*** `""`
 	---@alias Hyperlink_return string
-
-	return ""
 end
 
 ---Format a custom clickable addon hyperlink text via escape sequences
@@ -457,8 +438,6 @@ function wt.CustomHyperlink(addon, linkType, content, text)
 
 	---A colon-separated chain of data strings carried by the hyperlink to be provided to the handler function (Example: "content1:content2:content3") | ***Default:*** `""`
 	---@alias CustomHyperlink_param_content string?
-
-	return ""
 end
 
 ---Register a function to handle custom hyperlink clicks
@@ -546,14 +525,12 @@ function wt.CreateFrame(t)
 		---Unique string used to set the frame name
 		--- - ***Note:*** Space characters will be removed from the final frame name.
 		---@alias frameName string
-
-	return {}
 end
 
 ---Create & set up a new customizable frame with BackdropTemplate
 ---@param t? frame_options Optional parameters
 ---@return Frame|BackdropTemplate frame
-function wt.CreateCustomFrame(t) return {} end
+function wt.CreateCustomFrame(t) end
 
 --| Scrollframe
 
@@ -576,8 +553,6 @@ function wt.CreateScrollframe(t)
 
 		---@class scrollSpeedData
 		---@field scrollSpeed? normalizedNumber Percentage of one page of content to scroll at a time | ***Default:*** `0.25`
-
-	return {}, {}
 end
 
 --[ Position ]
@@ -956,8 +931,6 @@ function wt.CreateFont(name, t)
 
 	---Font object reference | ***Default*** `GameFontNormal`
 	---@alias CreateFont_return_font Font
-
-	return "", {}
 end
 
 --[ Textline ]
@@ -985,8 +958,6 @@ function wt.CreateText(t)
 		---@class justifyData
 		---@field h? JustifyHorizontal Horizontal text alignment
 		---@field v? JustifyVertical Vertical text alignment
-
-	return {}
 end
 
 ---Add a title to a frame
@@ -1209,8 +1180,6 @@ function wt.CreateTooltip(name)
 
 	---Unique string piece to place in the name of the the tooltip to distinguish it from other tooltips (use the addon namespace string as an example)
 	---@alias CreateTooltip_param_name string
-
-	return {}
 end
 
 --[ Management ]
@@ -1374,8 +1343,6 @@ function wt.RegisterPopupDialog(key, t)
 
 	---The unique identifier key the popup data was created under in the global `StaticPopupDialogs` table used as the parameter when calling [`StaticPopup_Show()`](https://warcraft.wiki.gg/wiki/API_StaticPopup_Show) or [`StaticPopup_Hide()`](https://warcraft.wiki.gg/wiki/API_StaticPopup_Hide)
 	---@alias RegisterPopupDialog_return_key string
-
-	return ""
 end
 
 ---Update already existing Blizzard popup dialog data
@@ -1422,8 +1389,6 @@ function wt.CreateReloadNotice(t)
 
 	---Reference to the reload notice panel frame
 	---@alias CreateReloadNotice_return_reload Frame
-
-	return {}
 end
 
 
@@ -1589,8 +1554,6 @@ function wt.CreateContextMenu(t)
 		---@param triggerIndex? integer Index of the trigger to activate to have the menu opened defined in `t.triggers` | ***Default:*** `1`
 		---@param action "click"|"hover"|nil The action that prompted the menu to be opened | ***Default:*** *no action:* `nil`
 		function _:Open(triggerIndex, action) end
-
-	return _
 end
 
 ---Create a Blizzard context menu attached to a custom button frame to open it
@@ -1608,8 +1571,6 @@ function wt.CreatePopupMenu(t)
 	---@field name? frameName ***Default:*** `"PopupMenu"`
 	---@field width? number ***Default:*** `180`
 	---@field height? number ***Default:*** `26`
-
-	return {}, {}
 end
 
 --[ Elements ]
